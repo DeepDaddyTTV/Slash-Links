@@ -73,7 +73,7 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     if (settings.values.notFound === 'offer' && ALIAS.test(alias)) return redirect(response, `${onManager ? '' : config.origin}/?create=${alias}`);
     let shown = alias;
     try { shown = decodeURIComponent(alias); } catch { /* Show it as typed. */ }
-    return page(response, 404, pages.notFoundPage({ values: settings.values, alias: shown.slice(0, 80), origin: config.origin }), { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" });
+    return page(response, 404, pages.notFoundPage({ values: settings.values, alias: shown.slice(0, 80), origin: config.origin }), { 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; img-src ${config.origin}; font-src ${config.origin}; base-uri 'none'; frame-ancestors 'none'` });
   }
 
   function shortcut(request, response, url) {
@@ -91,7 +91,11 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     const values = settings.values;
     if (ASSETS.has(pathname)) {
       const file = ASSETS.get(pathname);
-      return send(response, 200, TYPES[path.extname(file)], fs.readFileSync(file), { 'cache-control': 'no-cache' });
+      return send(response, 200, TYPES[path.extname(file)], fs.readFileSync(file), {
+        'cache-control': 'no-cache',
+        // The page for a missing shortcut is on the short address and uses these fonts too.
+        ...(file.endsWith('.woff2') ? { 'access-control-allow-origin': '*' } : {})
+      });
     }
     if (pathname === '/theme.css') return send(response, 200, TYPES['.css'], themeCss(values), { 'cache-control': 'no-cache' });
     if (pathname === '/logo') {

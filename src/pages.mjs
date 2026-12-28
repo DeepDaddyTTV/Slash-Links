@@ -113,10 +113,11 @@ ${passwordField('repeat', 'Repeat password', 'new-password')}
 <button class="button button-primary" type="submit">Create account</button></form>`);
 }
 
-// Shown on the short address, which serves nothing else, so its styles are in the page.
+// Shown on the short address, which serves nothing else. The styles are in the page, and the logo and fonts come from the manager address.
 export function notFoundPage({ values, alias, origin }) {
   const colors = palette(values, baseScheme(values));
-  return html`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shortcut not found</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:${colors.Background};color:${colors.Text}}main{padding:24px;max-width:480px}h1{font-size:28px;line-height:1.2;overflow-wrap:anywhere}a{color:${colors.Accent}}</style></head><body><main><h1>${values.shortHost}/${alias} does not exist</h1><p>Check the spelling, or <a href="${origin}/">see all links</a>.</p></main></body></html>`.text;
+  const font = (family, file, weight) => html`@font-face{font-family:${family};src:url(${origin}/assets/fonts/${file}.woff2) format(woff2);font-weight:${weight};font-display:swap}`;
+  return html`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shortcut not found</title><style>${font('Plex', 'plex-sans-400', 400)}${font('Plex', 'plex-sans-700', 700)}${font('PlexMono', 'plex-mono-500', '400 700')}:root{color-scheme:${baseScheme(values)}}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 Plex,system-ui,sans-serif;background:${colors.Background};color:${colors.Text}}main{padding:24px;max-width:480px}img{display:block;object-fit:contain}h1{margin:24px 0 8px;font-size:26px;line-height:1.2;overflow-wrap:anywhere}h1 span{font-family:PlexMono,ui-monospace,monospace}p{margin:0}a{color:${colors.Accent}}:focus-visible{outline:3px solid ${colors.Accent};outline-offset:2px}</style></head><body><main><img src="${origin}/logo" alt="" width="44" height="44"><h1><span>${values.shortHost}/${alias}</span> does not exist</h1><p>Check the spelling, or <a href="${origin}/">see all links</a>.</p></main></body></html>`.text;
 }
 
 function field(settings, key, { hint, type = 'text', mono, wide, placeholder } = {}) {

@@ -135,6 +135,18 @@ test('a missing shortcut offers to create it, or shows a page', async t => {
   const shown = await open('/%3Cscript%3Ealert(1)', html);
   assert.equal(shown.status, 404);
   assert.ok(shown.text.includes('&lt;script&gt;') && !shown.text.includes('<script'));
+  // The logo and fonts are on the other address, so both the policy and the font files have to allow it.
+  const policy = shown.headers['content-security-policy'];
+  assert.ok(policy.includes(`img-src ${origin};`) && policy.includes(`font-src ${origin};`));
+  assert.ok(shown.text.includes(`<img src="${origin}/logo"`));
+  const fonts = [...shown.text.matchAll(/url\(([^)]+)\)/g)].map(([, url]) => url);
+  assert.equal(fonts.length, 3);
+  for (const url of fonts) {
+    assert.ok(url.startsWith(`${origin}/`));
+    const font = await send('GET', url.slice(origin.length), { cookie: '' });
+    assert.equal(font.status, 200);
+    assert.equal(font.headers['access-control-allow-origin'], '*');
+  }
 });
 
 test('exports links and imports them with a preview', async t => {
