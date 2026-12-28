@@ -1,0 +1,5 @@
+title: Slash-Links wiki
+description: Set up and use Slash-Links, self-hosted short links for your own network.
+defaults:
+  - scope: { path: "" }
+    values: { layout: default }

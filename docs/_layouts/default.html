@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ page.title }} | {{ site.title }}</title>
+<meta name="description" content="{{ page.description | default: site.description }}">
+<link rel="icon" href="{{ '/assets/mark.svg' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/wiki.css' | relative_url }}">
+</head>
+<body>
+<header><a class="brand" href="{{ '/' | relative_url }}"><img src="{{ '/assets/mark.svg' | relative_url }}" alt="" width="32" height="32">{{ site.title }}</a><a href="https://github.com/DeepDaddyTTV/Slash-Links">GitHub</a></header>
+<div class="page">
+<nav aria-label="Wiki">{% for item in site.data.nav %}<a href="{{ item.url | relative_url }}"{% if item.url == page.url %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>
+<main>{{ content }}</main>
+</div>
+</body>
+</html>
