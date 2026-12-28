@@ -88,6 +88,8 @@ function setUpFinder() {
   const add = $('#add');
   const menu = $('#add-menu');
   const finder = $('#finder');
+  const device = $('#finder-device');
+  const server = device?.defaultValue;
   const rows = new Map();
   let search = 0;
   let timer = 0;
@@ -107,7 +109,7 @@ function setUpFinder() {
     items.at((items.indexOf(document.activeElement) + step) % items.length).focus();
   });
   $('#add-typed').addEventListener('click', () => { showMenu(false); openEditor(); });
-  $('#add-found').addEventListener('click', () => { showMenu(false); finder.showModal(); begin(); });
+  $('#add-found').addEventListener('click', () => { showMenu(false); clear(); if (device) device.value = server; ready(); finder.showModal(); });
 
   const chosen = () => [...rows.values()].filter(row => row.check.checked);
   function count() {
@@ -120,7 +122,7 @@ function setUpFinder() {
   function addRow(app) {
     const check = element('input', { type: 'checkbox', className: 'found-check' });
     const text = words(app);
-    const source = element('span', { className: 'found-source' }, app.source === 'proxy' ? 'Reverse proxy' : 'Address search');
+    const source = element('span', { className: 'found-source' }, app.source === 'proxy' ? 'Reverse proxy' : 'This device');
     const id = `found-${rows.size}`;
     const name = element('input', { id: `${id}-name`, value: app.name, maxLength: 120, autocomplete: 'off' });
     const alias = element('input', { id: `${id}-alias`, value: app.alias, maxLength: 50, autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
@@ -133,6 +135,23 @@ function setUpFinder() {
     check.addEventListener('change', () => { fields.hidden = !check.checked; $('#finder-error').textContent = ''; count(); });
     rows.set(app.address, { app, node, check, text, name, alias });
     $('#found').append(node);
+  }
+
+  // The buttons and the field follow what the search is doing.
+  function ready() {
+    const wasStopping = $('#finder-searching').contains(document.activeElement);
+    const wasSearching = $('#finder-form').contains(document.activeElement);
+    if (device) { device.disabled = running; $('#finder-hint').hidden = device.value.trim() !== server; }
+    $('#finder-search').disabled = running;
+    $('#finder-search').classList.toggle('button-primary', !running && !rows.size);
+    $('#finder-bar').hidden = !running;
+    $('#finder-searching').hidden = !running;
+    $('#finder-done').hidden = running;
+    $('#finder-add').hidden = !rows.size;
+    count();
+    // A button that goes away would take the keyboard focus with it.
+    if (running && wasSearching) $('#finder-stop').focus();
+    if (!running && wasStopping) ($('#found input') ?? $('#finder-search')).focus();
   }
 
   function show(state) {
@@ -152,55 +171,69 @@ function setUpFinder() {
     }
     $('#found').hidden = !rows.size;
     $('#found-saved').hidden = !saved.length;
-    $('#saved-count').textContent = `${saved.length} more ${saved.length === 1 ? 'is' : 'are'} already in your links.`;
+    $('#saved-count').textContent = `${saved.length} ${rows.size ? 'more ' : ''}${saved.length === 1 ? 'is' : 'are'} already in your links.`;
     $('#saved-list').replaceChildren(...saved.map(app => element('li', { className: 'found-app' }, element('div', { className: 'found-pick' }, words(app), element('span', { className: 'code' }, `${short}/${app.existing}`)))));
     $('#finder-problems').hidden = !state.problems.length;
     if ($('#finder-problems').childElementCount !== state.problems.length) $('#finder-problems').replaceChildren(...state.problems.map(text => element('p', {}, text)));
     const total = state.apps.length;
-    $('#finder-bar').hidden = !running;
     $('#finder-bar').value = state.total ? state.checked / state.total : 0;
-    const progress = state.total ? `Checked ${state.checked} of ${state.total} addresses. ` : '';
-    $('#finder-status').textContent = `${progress}${total ? `${total} ${total === 1 ? 'app' : 'apps'} found${running ? ' so far' : ''}.` : running ? 'Searching.' : 'No apps found.'}`;
-    $('#finder-help').hidden = running || !rows.size;
-    $('#finder-searching').hidden = !running;
-    $('#finder-done').hidden = running;
-    count();
+    if (running) {
+      const progress = state.total ? `Checked ${state.checked} of ${state.total} ports. ` : '';
+      say(`${progress}${total ? `${total} ${total === 1 ? 'app' : 'apps'} found so far.` : 'Searching.'}`);
+    } else if (rows.size) say('Tick the apps you want. You can change the name and shortcut before adding them.');
+    else say(saved.length ? 'No new apps found.' : state.problems.length ? '' : 'No apps found.');
+    $('#finder-close').textContent = running || rows.size ? 'Cancel' : 'Close';
+    ready();
   }
 
-  function fail(error) {
+  function say(text) {
+    $('#finder-progress').hidden = !text;
+    $('#finder-status').classList.toggle('muted', !running);
+    if ($('#finder-status').textContent !== text) $('#finder-status').textContent = text;
+  }
+
+  function clear() {
+    clearTimeout(timer);
+    search++;
+    rows.clear();
+    added = 0;
     running = false;
-    $('#finder-error').textContent = error.message;
-    $('#finder-bar').hidden = true;
-    $('#finder-searching').hidden = true;
-    $('#finder-done').hidden = false;
-    count();
+    for (const id of ['found', 'saved-list', 'finder-problems']) $(`#${id}`).replaceChildren();
+    for (const id of ['found', 'found-saved', 'saved-list', 'finder-problems']) $(`#${id}`).hidden = true;
+    $('#finder-error').textContent = '';
+    $('#finder-refused').textContent = '';
+    $('#saved-show').textContent = 'Show them';
+    $('#saved-show').setAttribute('aria-expanded', 'false');
+    $('#finder-close').textContent = 'Cancel';
+    say('');
   }
 
   // Each search has its own number, so a late answer to an old one is ignored.
-  async function follow(number, method) {
+  async function follow(number, method, body) {
     try {
-      const state = await api('/api/discovery', { method });
+      const state = await api('/api/discovery', { method, body });
       if (number !== search) return;
       show(state);
       if (state.running) timer = setTimeout(() => follow(number, 'GET'), 700);
-    } catch (error) { if (number === search) fail(error); }
+    } catch (error) {
+      if (number !== search) return;
+      running = false;
+      if (method === 'POST') { clear(); $('#finder-refused').textContent = error.message; }
+      else { $('#finder-error').textContent = error.message; say(''); }
+      ready();
+      if (method === 'POST') (device ?? $('#finder-search')).focus();
+    }
   }
   function begin() {
-    clearTimeout(timer);
-    rows.clear();
-    added = 0;
-    $('#found').replaceChildren();
-    $('#finder-error').textContent = '';
-    $('#saved-list').hidden = true;
-    $('#saved-show').textContent = 'Show them';
-    $('#saved-show').setAttribute('aria-expanded', 'false');
+    clear();
     show({ running: true, checked: 0, total: 0, apps: [], problems: [] });
-    follow(++search, 'POST');
+    follow(++search, 'POST', device ? { address: device.value.trim() } : {});
   }
   function stop() { clearTimeout(timer); follow(++search, 'DELETE'); }
 
+  $('#finder-form').addEventListener('submit', event => { event.preventDefault(); if (!running) begin(); });
+  device?.addEventListener('input', () => { $('#finder-refused').textContent = ''; $('#finder-hint').hidden = device.value.trim() !== server; });
   $('#finder-stop').addEventListener('click', stop);
-  $('#finder-again').addEventListener('click', begin);
   finder.addEventListener('close', () => { if (running) stop(); });
   $('#saved-show').addEventListener('click', event => {
     const list = $('#saved-list');

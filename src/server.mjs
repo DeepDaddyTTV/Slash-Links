@@ -153,7 +153,7 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
       const create = url.searchParams.get('create') || '';
       if (!user && (values.listRequiresLogin || create)) return redirect(response, loginPath(ALIAS.test(create) ? `/?create=${create}` : '/'));
       const custom = { css: Boolean(readText('custom.css').trim()), js: Boolean(readText('custom.js').trim()) };
-      return page(response, 200, pages.linksPage({ values, scheme, user, custom }), custom.css || custom.js ? { 'content-security-policy': CUSTOM_POLICY } : {});
+      return page(response, 200, pages.linksPage({ values, scheme, user, custom, serverAddress: settings.serverAddress }), custom.css || custom.js ? { 'content-security-policy': CUSTOM_POLICY } : {});
     }
     if (['/custom.css', '/custom.js'].includes(pathname)) {
       if (!user && values.listRequiresLogin) throw new UserError(401, 'Sign in first.');

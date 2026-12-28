@@ -48,13 +48,13 @@ function masthead(values, user, current) {
 </div></header>`;
 }
 
-export function linksPage({ values, scheme, user, custom }) {
+export function linksPage({ values, scheme, user, custom, serverAddress }) {
   const finds = Boolean(user?.admin && values.discovery);
   return layout({
     values, scheme, custom, title: 'Links', script: 'links.js', bodyClass: 'page-links', body: html`<a class="skip" href="#links">Skip to links</a>
 ${masthead(values, user, 'Links')}
 <main class="shell" id="app" data-short="${values.shortHost}" ${user ? html`data-editable` : ''}>
-<div class="page-head"><div><h1>Links</h1><p class="lede">Type <span class="code">${values.shortHost}/name</span> in your browser to open any of these.</p></div>${user && (finds ? html`<div class="menu-wrap"><button class="button button-primary" type="button" id="add" aria-haspopup="true" aria-expanded="false" aria-controls="add-menu">Add link</button><div class="menu" id="add-menu" hidden><button type="button" id="add-typed"><strong>Type it in</strong><span class="hint">Enter a name and an address yourself.</span></button><button type="button" id="add-found"><strong>Find apps</strong><span class="hint">Search your network and pick from a list.</span></button></div></div>` : html`<button class="button button-primary" type="button" id="add">Add link</button>`)}</div>
+<div class="page-head"><div><h1>Links</h1><p class="lede">Type <span class="code">${values.shortHost}/name</span> in your browser to open any of these.</p></div>${user && (finds ? html`<div class="menu-wrap"><button class="button button-primary" type="button" id="add" aria-haspopup="true" aria-expanded="false" aria-controls="add-menu">Add link</button><div class="menu" id="add-menu" hidden><button type="button" id="add-typed"><strong>Type it in</strong><span class="hint">Enter a name and an address yourself.</span></button><button type="button" id="add-found"><strong>Find apps</strong><span class="hint">Search a device and pick from a list.</span></button></div></div>` : html`<button class="button button-primary" type="button" id="add">Add link</button>`)}</div>
 <p class="notice notice-error" id="message" role="alert" hidden></p>
 ${finds && html`<p class="notice" id="added" role="status" hidden></p>`}
 <section class="panel link-list" id="links" aria-label="Links">
@@ -74,14 +74,19 @@ ${user && html`<dialog id="editor" aria-labelledby="editor-title"><form id="edit
 <dialog id="remover" aria-labelledby="remover-title"><h2 id="remover-title">Delete this link?</h2><p id="remover-text"></p><p class="form-error" id="remover-error" role="alert"></p>
 <div class="form-actions"><button class="button" type="button" data-close>Cancel</button><button class="button button-danger" type="button" id="remove">Delete link</button></div></dialog>`}
 ${finds && html`<dialog class="finder" id="finder" aria-labelledby="finder-title"><h2 id="finder-title">Find apps</h2>
-<div id="finder-progress"><p id="finder-status" role="status"></p><progress id="finder-bar" max="1" value="0" aria-labelledby="finder-status"></progress></div>
-<p class="muted" id="finder-help" hidden>Tick the apps you want. You can change the name and shortcut before adding them.</p>
+<form class="field" id="finder-form" novalidate>${serverAddress && html`<label for="finder-device">Device to search</label>`}
+<div class="finder-device">${serverAddress
+    ? html`<input id="finder-device" class="code" value="${serverAddress}" maxlength="45" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="finder-refused finder-hint">`
+    : html`<p class="hint">This reads the names from your reverse proxy. To search a device too, add the address of this server under Settings, Find apps.</p>`}<button class="button" type="submit" id="finder-search">Search</button></div>
+<p class="form-error" id="finder-refused" role="alert"></p>
+${serverAddress && html`<p class="hint" id="finder-hint">This is your server. To search another device on the same network, enter its address.</p>`}</form>
+<div id="finder-progress"><p id="finder-status" role="status"></p><progress id="finder-bar" max="1" value="0" aria-labelledby="finder-status" hidden></progress></div>
 <div class="notice notice-error" id="finder-problems" role="alert" hidden></div>
 <ul class="found" id="found" aria-label="Apps found" hidden></ul>
 <div id="found-saved" hidden><p class="hint"><span id="saved-count"></span> <button class="text-button" type="button" id="saved-show" aria-expanded="false" aria-controls="saved-list">Show them</button></p><ul class="found" id="saved-list" aria-label="Already in your links" hidden></ul></div>
 <p class="form-error" id="finder-error" role="alert"></p>
-<div class="form-actions" id="finder-searching"><button class="button" type="button" id="finder-stop">Stop and use these</button></div>
-<div class="form-actions" id="finder-done" hidden><button class="button finder-again" type="button" id="finder-again">Search again</button><button class="button" type="button" data-close>Cancel</button><button class="button button-primary" type="button" id="finder-add">Add links</button></div></dialog>`}`
+<div class="form-actions" id="finder-searching" hidden><button class="button" type="button" id="finder-stop">Stop and use these</button></div>
+<div class="form-actions" id="finder-done"><button class="button" type="button" id="finder-close" data-close>Cancel</button><button class="button button-primary" type="button" id="finder-add" hidden>Add links</button></div></dialog>`}`
   });
 }
 
@@ -175,11 +180,11 @@ ${passwordField('account-repeat', 'Repeat new password', 'new-password')}
 <div class="field-wide"><button class="button" type="submit">Update account</button></div></form>`)}`;
   },
 
-  discovery: ({ settings, isOpen }) => html`
-${card('Find apps', 'Searches your network for apps and lists them under Add link.', html`${isOpen && html`<p class="notice">This copy has no sign-in for some or all visitors, and they can search and see the results. That is why these settings can only be changed where the container is set up.</p>`}
+  discovery: ({ settings, values, isOpen }) => html`
+${card('Find apps', 'Searches one device at a time and lists its apps under Add link.', html`${isOpen && html`<p class="notice">${values.authMethod === 'external' ? 'This copy has no sign-in of its own, so everyone who can open it' : 'Devices on your local network skip the sign-in, so everyone using one'} can search any single device on the same network as this server, and see the results. These settings can only be changed where the container is set up.</p>`}
 ${check(settings, 'discovery', 'Turn on Find apps', true, false, 'Only admins can search. Nothing is searched until an admin starts it, and results are not saved.')}`)}
-${card('Address search', 'Finds apps by IP address.', html`<div class="grid">
-${field(settings, 'discoveryHost', { mono: true, wide: true, placeholder: '10.0.0.2', hint: 'Every search starts with this device. You can enter another one on the same network when you search.' })}
+${card('Your server', 'Finds the apps running on it by IP address.', html`<div class="grid">
+${field(settings, 'discoveryHost', { mono: true, wide: true, placeholder: settings.discoveryHost.locked ? 'Not set' : '10.0.0.2', hint: 'Every search starts with this device. You can enter another one on the same network when you search.' })}
 ${field(settings, 'discoveryPorts', { mono: true, wide: true, placeholder: DEFAULT_PORTS.join(', '), hint: 'Up to 50. Leave this empty to use the usual app ports.' })}</div>`)}
 ${card('Names from your reverse proxy', html`Finds apps by subdomain, such as <span class="code">books.example.net</span>. Slash-Links only reads the list of names.`, html`<div class="grid">
 ${select(settings, 'discoveryProxy', [['none', 'None'], ['traefik', 'Traefik']])}

@@ -251,18 +251,26 @@ test('is off by default and only for admins', async t => {
   assert.equal((await app.send('POST', '/api/discovery', { body: {}, headers: { origin: 'https://evil.example' } })).status, 403);
 });
 
+test('the search window starts with the server, and has no field when there is only a proxy', async t => {
+  const app = await start(t, { env: { DISCOVERY: 'true', DISCOVERY_HOST: '10.9.0.1' } });
+  assert.match((await app.get('/')).text, /<input id="finder-device" class="code" value="10\.9\.0\.1"/);
+  const proxy = await start(t, { env: { DISCOVERY: 'true', DISCOVERY_PROXY: 'traefik', DISCOVERY_PROXY_URL: 'http://10.9.0.1:8080' } });
+  const page = (await proxy.get('/')).text;
+  assert.ok(page.includes('id="finder-search"') && !page.includes('<input id="finder-device"'));
+});
+
 test('without a sign-in, only the container can set it up', async t => {
   const dataDir = temporary(t);
   const first = await start(t, { dataDir });
   await first.send('PUT', '/api/settings', { body: { discovery: true, discoveryHost: '10.9.0.1' } });
-  for (const env of [{ AUTH_METHOD: 'external' }, { AUTH_REQUIRED: 'disabled_for_local' }]) {
+  for (const [env, notice] of [[{ AUTH_METHOD: 'external' }, /no sign-in of its own, so everyone who can open it can search any single device/], [{ AUTH_REQUIRED: 'disabled_for_local' }, /local network skip the sign-in, so everyone using one can search any single device/]]) {
     const app = await start(t, { dataDir, env, setup: false });
     assert.equal(app.settings.values.discovery, false, 'a saved setting still counts');
     for (const [key, value] of [['discovery', true], ['discoveryHost', '10.0.0.1'], ['discoveryPorts', '22'], ['discoveryProxyUrl', 'http://10.0.0.1']]) {
       assert.equal((await app.send('PUT', '/api/settings', { body: { [key]: value } })).status, 409, key);
     }
     assert.equal((await app.send('POST', '/api/discovery/test', { body: { url: 'http://10.0.0.1' } })).status, 409);
-    assert.match((await app.get('/settings/discovery')).text, /no sign-in for some or all visitors/);
+    assert.match((await app.get('/settings/discovery')).text, notice);
   }
   const net = await network(t, { '10.9.0.1:80': titled('Music') });
   const open = await start(t, { env: { ...RANGE, AUTH_METHOD: 'external' }, setup: false, network: net.options });
