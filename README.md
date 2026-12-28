@@ -1,6 +1,18 @@
-<h1><img src="docs/assets/mark.svg" alt="" width="32"> Slash-Links</h1>
+<div align="center">
 
-Short names for everything on your network. Type `go/photos` in your browser and your photo library opens.
+<img src="docs/assets/banner.png" alt="Slash-Links. Short names for everything on your network, such as go/photos." width="640">
+
+**Self-hosted short links for your own network**
+
+[![Version](https://img.shields.io/github/v/release/DeepDaddyTTV/Slash-Links?label=version&color=0b7253&labelColor=101614)](https://github.com/DeepDaddyTTV/Slash-Links/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0b7253?labelColor=101614)](LICENSE)
+[![Checks](https://img.shields.io/github/actions/workflow/status/DeepDaddyTTV/Slash-Links/test.yml?branch=stable&label=checks&labelColor=101614)](https://github.com/DeepDaddyTTV/Slash-Links/actions/workflows/test.yml)
+[![Wiki](https://img.shields.io/badge/wiki-GitHub%20Pages-0b7253?labelColor=101614)](https://deepdaddyttv.github.io/Slash-Links/)
+[![Docker image](https://img.shields.io/badge/image-GHCR-0b7253?labelColor=101614)](https://github.com/DeepDaddyTTV/Slash-Links/pkgs/container/slash-links)
+
+</div>
+
+Type `go/photos` in your browser and your photo library opens.
 
 ![The link list in dark mode](docs/assets/links-dark.png)
 

@@ -47,3 +47,11 @@ test('the wiki has the colors and fonts of the app, and starts dark', () => {
   assert.equal(fonts.length, 4);
   for (const file of fonts) assert.deepEqual(fs.readFileSync(new URL(`assets/${file}`, docs)), fs.readFileSync(new URL(`../web/${file}`, import.meta.url)), file);
 });
+
+test('the readme pictures and files it links to exist', () => {
+  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const targets = [...readme.matchAll(/src="([^"]+)"|\]\(([^)]+)\)/g)].map(([, picture, link]) => picture ?? link);
+  const files = targets.filter(target => !target.startsWith('https://'));
+  assert.ok(files.includes('docs/assets/banner.png'));
+  for (const file of files) assert.ok(fs.existsSync(new URL(`../${file}`, import.meta.url)), file);
+});
