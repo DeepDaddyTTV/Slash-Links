@@ -13,6 +13,9 @@ The pages use a small JSON API on the manager address. It uses the same sign-in 
 | `PUT /api/links/ALIAS` | Changes a link. |
 | `DELETE /api/links/ALIAS` | Deletes a link. |
 | `GET /api/export` | Exports all links. Admins only. |
+| `POST /api/discovery` | Starts a search for apps, or joins the one that is running. Admins only. |
+| `GET /api/discovery` | Shows the progress and results of the last search. Admins only. |
+| `DELETE /api/discovery` | Stops the search and keeps what it found. Admins only. |
 | `GET /healthz` | Answers 200 when the links can be read, and 503 when they cannot. No sign-in needed. |
 
 Errors come back as `{"error": "..."}` with a matching status code.

@@ -13,7 +13,8 @@ You run it yourself in one Docker container. It has a page where you add, edit a
 1. [Install the container](install.html).
 2. [Make `go/` work](network.html) on your devices.
 3. [Choose how people sign in](sign-in.html).
-4. [Make it look like yours](appearance.html).
+4. [Find the apps on your network](find-apps.html) and add them.
+5. [Make it look like yours](appearance.html).
 
 ## How it works
 

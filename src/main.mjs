@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import { Auth } from './auth.mjs';
 import { loadConfig } from './config.mjs';
+import { Discovery } from './discovery.mjs';
 import { ConfigError } from './errors.mjs';
 import { LinkStore } from './links.mjs';
 import { Oidc } from './oidc.mjs';
 import { createServer } from './server.mjs';
 import { Settings } from './settings.mjs';
 
-export async function build(env, log = console.error) {
+export async function build(env, log = console.error, network = {}) {
   const config = loadConfig(env);
   try { fs.mkdirSync(config.dataDir, { recursive: true }); fs.accessSync(config.dataDir, fs.constants.W_OK); }
   catch { throw new ConfigError(`The data folder ${config.dataDir} is not writable by user ${process.getuid?.() ?? ''}.`.replace(' .', '.')); }
@@ -15,7 +16,8 @@ export async function build(env, log = console.error) {
   const links = new LinkStore(config, settings);
   const auth = await new Auth(config, settings).start();
   const oidc = new Oidc(config, settings, auth, log);
-  return { config, settings, links, auth, server: createServer({ config, settings, links, auth, oidc, log }) };
+  const discovery = new Discovery(config, settings, links, { log, ...network });
+  return { config, settings, links, auth, discovery, server: createServer({ config, settings, links, auth, oidc, discovery, log }) };
 }
 
 if (import.meta.main) {

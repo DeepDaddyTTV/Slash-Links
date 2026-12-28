@@ -50,6 +50,20 @@ If you change the short address, it needs its own DNS entry too. See [Make go/ w
 
 [Sign-in](sign-in.html) explains these in detail.
 
+## Find apps
+
+| Variable | What it sets | Default |
+|---|---|---|
+| `DISCOVERY` | `true` adds Find apps to the Add link menu. | `false` |
+| `DISCOVERY_RANGES` | Addresses to search, such as `10.0.0.0/24, 10.0.1.5`. | Empty |
+| `DISCOVERY_PORTS` | Ports to check, separated by commas. Empty uses the usual app ports. | Empty |
+| `DISCOVERY_PROXY` | Where to read names from: `none` or `traefik`. | `none` |
+| `DISCOVERY_PROXY_URL` | API address of the proxy. | Empty |
+| `DISCOVERY_PROXY_USERNAME` | Username for the proxy's API, if it has one. | Empty |
+| `DISCOVERY_PROXY_PASSWORD` | Password for the proxy's API. | Empty |
+
+[Find apps](find-apps.html) explains these in detail.
+
 ## Appearance
 
 | Variable | What it sets | Default |

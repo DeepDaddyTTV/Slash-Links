@@ -67,6 +67,7 @@ async function load() {
 
 function openEditor(link = null, alias = '') {
   editing = link;
+  if ($('#added')) $('#added').hidden = true;
   $('#editor-title').textContent = link ? 'Edit link' : 'Add link';
   $('#name').value = link?.name ?? '';
   $('#alias').value = link?.alias ?? alias;
@@ -83,8 +84,158 @@ function openRemover(link) {
   $('#remover').showModal();
 }
 
+function setUpFinder() {
+  const add = $('#add');
+  const menu = $('#add-menu');
+  const finder = $('#finder');
+  const rows = new Map();
+  let search = 0;
+  let timer = 0;
+  let running = false;
+  let added = 0;
+
+  const showMenu = open => { menu.hidden = !open; add.setAttribute('aria-expanded', open); };
+  add.addEventListener('click', () => { showMenu(menu.hidden); if (!menu.hidden) $('#add-typed').focus(); });
+  document.addEventListener('click', event => { if (!event.target.closest('.menu-wrap')) showMenu(false); });
+  $('.menu-wrap').addEventListener('focusout', event => { if (event.relatedTarget && !event.relatedTarget.closest('.menu-wrap')) showMenu(false); });
+  $('.menu-wrap').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !menu.hidden) { showMenu(false); add.focus(); }
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step || menu.hidden) return;
+    event.preventDefault();
+    const items = [...menu.querySelectorAll('button')];
+    items.at((items.indexOf(document.activeElement) + step) % items.length).focus();
+  });
+  $('#add-typed').addEventListener('click', () => { showMenu(false); openEditor(); });
+  $('#add-found').addEventListener('click', () => { showMenu(false); finder.showModal(); begin(); });
+
+  const chosen = () => [...rows.values()].filter(row => row.check.checked);
+  function count() {
+    const { length } = chosen();
+    $('#finder-add').disabled = !length;
+    $('#finder-add').textContent = !length ? 'Add links' : length === 1 ? 'Add 1 link' : `Add ${length} links`;
+  }
+  const words = app => element('span', { className: 'found-text' }, element('strong', {}, app.name || 'No name given'), element('span', { className: 'code' }, app.address));
+
+  function addRow(app) {
+    const check = element('input', { type: 'checkbox', className: 'found-check' });
+    const text = words(app);
+    const source = element('span', { className: 'found-source' }, app.source === 'proxy' ? 'Reverse proxy' : 'Address search');
+    const id = `found-${rows.size}`;
+    const name = element('input', { id: `${id}-name`, value: app.name, maxLength: 120, autocomplete: 'off' });
+    const alias = element('input', { id: `${id}-alias`, value: app.alias, maxLength: 50, autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
+    const prefix = element('span', {}, `${short}/`);
+    prefix.setAttribute('aria-hidden', 'true');
+    const fields = element('div', { className: 'found-fields', hidden: true },
+      element('div', { className: 'field' }, element('label', { htmlFor: name.id }, 'Name'), name),
+      element('div', { className: 'field' }, element('label', { htmlFor: alias.id }, 'Shortcut'), element('div', { className: 'prefixed' }, prefix, alias)));
+    const node = element('li', { className: 'found-app' }, element('label', { className: 'found-pick' }, check, text, source), fields);
+    check.addEventListener('change', () => { fields.hidden = !check.checked; $('#finder-error').textContent = ''; count(); });
+    rows.set(app.address, { app, node, check, text, name, alias });
+    $('#found').append(node);
+  }
+
+  function show(state) {
+    running = state.running;
+    const fresh = state.apps.filter(app => !app.existing);
+    const saved = state.apps.filter(app => app.existing);
+    for (const app of fresh) {
+      const row = rows.get(app.address);
+      if (!row) { addRow(app); continue; }
+      // The page of an app can give a better name later in the search. Leave rows alone once they are ticked.
+      if (row.check.checked || row.app.name === app.name) continue;
+      row.app = app;
+      row.name.value = app.name;
+      const text = words(app);
+      row.text.replaceWith(text);
+      row.text = text;
+    }
+    $('#found').hidden = !rows.size;
+    $('#found-saved').hidden = !saved.length;
+    $('#saved-count').textContent = `${saved.length} more ${saved.length === 1 ? 'is' : 'are'} already in your links.`;
+    $('#saved-list').replaceChildren(...saved.map(app => element('li', { className: 'found-app' }, element('div', { className: 'found-pick' }, words(app), element('span', { className: 'code' }, `${short}/${app.existing}`)))));
+    $('#finder-problems').hidden = !state.problems.length;
+    if ($('#finder-problems').childElementCount !== state.problems.length) $('#finder-problems').replaceChildren(...state.problems.map(text => element('p', {}, text)));
+    const total = state.apps.length;
+    $('#finder-bar').hidden = !running;
+    $('#finder-bar').value = state.total ? state.checked / state.total : 0;
+    const progress = state.total ? `Checked ${state.checked} of ${state.total} addresses. ` : '';
+    $('#finder-status').textContent = `${progress}${total ? `${total} ${total === 1 ? 'app' : 'apps'} found${running ? ' so far' : ''}.` : running ? 'Searching.' : 'No apps found.'}`;
+    $('#finder-help').hidden = running || !rows.size;
+    $('#finder-searching').hidden = !running;
+    $('#finder-done').hidden = running;
+    count();
+  }
+
+  function fail(error) {
+    running = false;
+    $('#finder-error').textContent = error.message;
+    $('#finder-bar').hidden = true;
+    $('#finder-searching').hidden = true;
+    $('#finder-done').hidden = false;
+    count();
+  }
+
+  // Each search has its own number, so a late answer to an old one is ignored.
+  async function follow(number, method) {
+    try {
+      const state = await api('/api/discovery', { method });
+      if (number !== search) return;
+      show(state);
+      if (state.running) timer = setTimeout(() => follow(number, 'GET'), 700);
+    } catch (error) { if (number === search) fail(error); }
+  }
+  function begin() {
+    clearTimeout(timer);
+    rows.clear();
+    added = 0;
+    $('#found').replaceChildren();
+    $('#finder-error').textContent = '';
+    $('#saved-list').hidden = true;
+    $('#saved-show').textContent = 'Show them';
+    $('#saved-show').setAttribute('aria-expanded', 'false');
+    show({ running: true, checked: 0, total: 0, apps: [], problems: [] });
+    follow(++search, 'POST');
+  }
+  function stop() { clearTimeout(timer); follow(++search, 'DELETE'); }
+
+  $('#finder-stop').addEventListener('click', stop);
+  $('#finder-again').addEventListener('click', begin);
+  finder.addEventListener('close', () => { if (running) stop(); });
+  $('#saved-show').addEventListener('click', event => {
+    const list = $('#saved-list');
+    list.hidden = !list.hidden;
+    event.target.textContent = list.hidden ? 'Show them' : 'Hide them';
+    event.target.setAttribute('aria-expanded', !list.hidden);
+  });
+  $('#finder-add').addEventListener('click', async () => {
+    const picked = chosen();
+    const before = added;
+    $('#finder-add').disabled = true;
+    $('#finder-error').textContent = '';
+    try {
+      for (const row of picked) {
+        try { await api('/api/links', { method: 'POST', body: { name: row.name.value, alias: row.alias.value, target: row.app.address } }); }
+        catch (error) { row.alias.focus(); throw new Error(`${row.name.value.trim() || row.app.address}: ${error.message}`); }
+        // Links that were saved leave the list, so trying again never adds them twice.
+        added++;
+        row.node.remove();
+        rows.delete(row.app.address);
+      }
+      finder.close();
+      await load();
+      $('#added').textContent = added === 1 ? '1 link added.' : `${added} links added.`;
+      $('#added').hidden = false;
+    } catch (error) {
+      $('#finder-error').textContent = added ? `${added} added. ${error.message}` : error.message;
+      count();
+      if (added > before) await load();
+    }
+  });
+}
+
 if (editable) {
-  $('#add').addEventListener('click', () => openEditor());
+  $('#add-typed') ? setUpFinder() : $('#add').addEventListener('click', () => openEditor());
   $('#editor-form').addEventListener('submit', async event => {
     event.preventDefault();
     const button = event.submitter ?? $('#editor-form [type=submit]');

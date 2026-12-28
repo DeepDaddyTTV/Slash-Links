@@ -1,4 +1,4 @@
-import { SETTINGS } from './settings.mjs';
+import { DEFAULT_PORTS, SETTINGS } from './settings.mjs';
 import { DEFAULTS, baseScheme, palette } from './theme.mjs';
 
 class Html { constructor(text) { this.text = text; } toString() { return this.text; } }
@@ -49,12 +49,14 @@ function masthead(values, user, current) {
 }
 
 export function linksPage({ values, scheme, user, custom }) {
+  const finds = Boolean(user?.admin && values.discovery);
   return layout({
     values, scheme, custom, title: 'Links', script: 'links.js', bodyClass: 'page-links', body: html`<a class="skip" href="#links">Skip to links</a>
 ${masthead(values, user, 'Links')}
 <main class="shell" id="app" data-short="${values.shortHost}" ${user ? html`data-editable` : ''}>
-<div class="page-head"><div><h1>Links</h1><p class="lede">Type <span class="code">${values.shortHost}/name</span> in your browser to open any of these.</p></div>${user && html`<button class="button button-primary" type="button" id="add">Add link</button>`}</div>
+<div class="page-head"><div><h1>Links</h1><p class="lede">Type <span class="code">${values.shortHost}/name</span> in your browser to open any of these.</p></div>${user && (finds ? html`<div class="menu-wrap"><button class="button button-primary" type="button" id="add" aria-haspopup="true" aria-expanded="false" aria-controls="add-menu">Add link</button><div class="menu" id="add-menu" hidden><button type="button" id="add-typed"><strong>Type it in</strong><span class="hint">Enter a name and an address yourself.</span></button><button type="button" id="add-found"><strong>Find apps</strong><span class="hint">Search your network and pick from a list.</span></button></div></div>` : html`<button class="button button-primary" type="button" id="add">Add link</button>`)}</div>
 <p class="notice notice-error" id="message" role="alert" hidden></p>
+${finds && html`<p class="notice" id="added" role="status" hidden></p>`}
 <section class="panel link-list" id="links" aria-label="Links">
 <div class="search"><label for="search">Search</label><input id="search" type="search" placeholder="Name, shortcut or address" autocomplete="off"><output id="count" for="search"></output></div>
 <table><thead><tr>${[['name', 'Name'], ['alias', 'Shortcut'], ['target', 'Opens']].map(([key, label]) => html`<th scope="col" aria-sort="${key === 'name' ? 'ascending' : 'none'}"><button type="button" class="sort" data-sort="${key}">${label}</button></th>`)}${user && html`<th scope="col" class="link-actions">Actions</th>`}</tr></thead><tbody id="rows"></tbody></table>
@@ -70,7 +72,16 @@ ${user && html`<dialog id="editor" aria-labelledby="editor-title"><form id="edit
 <div class="form-actions"><button class="button" type="button" data-close>Cancel</button><button class="button button-primary" type="submit">Save link</button></div>
 </form></dialog>
 <dialog id="remover" aria-labelledby="remover-title"><h2 id="remover-title">Delete this link?</h2><p id="remover-text"></p><p class="form-error" id="remover-error" role="alert"></p>
-<div class="form-actions"><button class="button" type="button" data-close>Cancel</button><button class="button button-danger" type="button" id="remove">Delete link</button></div></dialog>`}`
+<div class="form-actions"><button class="button" type="button" data-close>Cancel</button><button class="button button-danger" type="button" id="remove">Delete link</button></div></dialog>`}
+${finds && html`<dialog class="finder" id="finder" aria-labelledby="finder-title"><h2 id="finder-title">Find apps</h2>
+<div id="finder-progress"><p id="finder-status" role="status"></p><progress id="finder-bar" max="1" value="0" aria-labelledby="finder-status"></progress></div>
+<p class="muted" id="finder-help" hidden>Tick the apps you want. You can change the name and shortcut before adding them.</p>
+<div class="notice notice-error" id="finder-problems" role="alert" hidden></div>
+<ul class="found" id="found" aria-label="Apps found" hidden></ul>
+<div id="found-saved" hidden><p class="hint"><span id="saved-count"></span> <button class="text-button" type="button" id="saved-show" aria-expanded="false" aria-controls="saved-list">Show them</button></p><ul class="found" id="saved-list" aria-label="Already in your links" hidden></ul></div>
+<p class="form-error" id="finder-error" role="alert"></p>
+<div class="form-actions" id="finder-searching"><button class="button" type="button" id="finder-stop">Stop and use these</button></div>
+<div class="form-actions" id="finder-done" hidden><button class="button finder-again" type="button" id="finder-again">Search again</button><button class="button" type="button" data-close>Cancel</button><button class="button button-primary" type="button" id="finder-add">Add links</button></div></dialog>`}`
   });
 }
 
@@ -119,9 +130,9 @@ function select(settings, key, options, hint) {
   const { value, locked, variable } = settings[key];
   return html`<div class="field"><label for="setting-${key}">${SETTINGS[key].label}</label><select id="setting-${key}" data-setting="${key}" ${locked ? html`disabled` : ''}>${options.map(([option, label]) => html`<option value="${option}" ${option === value ? html`selected` : ''}>${label}</option>`)}</select>${note(locked, variable, hint)}</div>`;
 }
-function check(settings, key, label, on = true, off = false) {
+function check(settings, key, label, on = true, off = false, hint = '') {
   const { value, locked, variable } = settings[key];
-  return html`<div><label class="check"><input type="checkbox" data-setting="${key}" data-on="${on}" data-off="${off}" ${value === on ? html`checked` : ''} ${locked ? html`disabled` : ''}><span>${label}</span></label>${note(locked, variable)}</div>`;
+  return html`<div><label class="check"><input type="checkbox" data-setting="${key}" data-on="${on}" data-off="${off}" ${value === on ? html`checked` : ''} ${locked ? html`disabled` : ''}><span>${label}</span></label>${note(locked, variable, hint)}</div>`;
 }
 const card = (title, intro, body) => html`<section class="panel card"><div><h2>${title}</h2>${intro && html`<p class="muted">${intro}</p>`}</div>${body}</section>`;
 
@@ -163,6 +174,19 @@ ${passwordField('account-repeat', 'Repeat new password', 'new-password')}
 <div class="field-wide"><button class="button" type="submit">Update account</button></div></form>`)}`;
   },
 
+  discovery: ({ settings, isOpen }) => html`
+${card('Find apps', 'Searches your network for apps and lists them under Add link.', html`${isOpen && html`<p class="notice">This copy has no sign-in for some or all visitors, and they can search and see the results. That is why these settings can only be changed where the container is set up.</p>`}
+${check(settings, 'discovery', 'Turn on Find apps', true, false, 'Only admins can search. Nothing is searched until an admin starts it, and results are not saved.')}`)}
+${card('Address search', 'Finds apps by IP address.', html`<div class="grid">
+${field(settings, 'discoveryRanges', { mono: true, wide: true, placeholder: '10.0.0.0/24', hint: 'Private addresses only, up to 1,024 in total. Separate ranges and single addresses with commas.' })}
+${field(settings, 'discoveryPorts', { mono: true, wide: true, placeholder: DEFAULT_PORTS.join(', '), hint: 'Up to 50. Leave this empty to use the usual app ports.' })}</div>`)}
+${card('Names from your reverse proxy', html`Finds apps by subdomain, such as <span class="code">books.example.net</span>. Slash-Links only reads the list of names.`, html`<div class="grid">
+${select(settings, 'discoveryProxy', [['none', 'None'], ['traefik', 'Traefik']])}
+${field(settings, 'discoveryProxyUrl', { mono: true, placeholder: 'http://10.0.0.2:8080', hint: 'Use an address this container can reach. If you change it, enter the password again.' })}
+${field(settings, 'discoveryProxyUsername', { hint: 'Only if your proxy asks for one.' })}
+${field(settings, 'discoveryProxyPassword', { type: 'password' })}</div>
+${!isOpen && html`<div class="buttons" id="proxy-test"><button class="button" type="button" id="test-proxy">Test connection</button><span class="muted" id="test-result" role="status"></span></div>`}`)}`,
+
   appearance: ({ settings, values, code }) => {
     const colors = scheme => html`<fieldset class="scheme" data-scheme="${scheme}" ${scheme === baseScheme(values) ? '' : html`hidden`}><legend class="sr-only">${scheme === 'dark' ? 'Dark' : 'Light'} colors</legend>
 <div><p class="label">Accent presets</p><div class="buttons">${Object.entries(PRESETS[scheme]).map(([name, value]) => html`<button class="swatch" type="button" data-preset="${value}"><svg viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="5" fill="${value}"/></svg>${name}</button>`)}</div></div>
@@ -190,13 +214,14 @@ const PRESETS = {
   dark: { Green: '#5CCBA1', Blue: '#8FB0FF', Plum: '#EFA0D3', Amber: '#FFB454', Slate: '#B4C4D0' }
 };
 export const settingsSections = Object.keys(SECTIONS);
+const sectionTitle = name => name === 'discovery' ? 'Find apps' : name[0].toUpperCase() + name.slice(1);
 
 export function settingsPage(context) {
   const { values, scheme, user, section } = context;
-  const title = section[0].toUpperCase() + section.slice(1);
+  const title = sectionTitle(section);
   return layout({
     values, scheme, title: `${title} settings`, script: 'settings.js', bodyClass: 'page-settings', body: html`${masthead(values, user, 'Settings')}
-<main class="shell"><h1>Settings</h1><div class="settings"><nav class="settings-nav" aria-label="Settings">${settingsSections.map(name => html`<a class="nav-link" href="/settings/${name}" ${name === section ? html`aria-current="page"` : ''}>${name[0].toUpperCase() + name.slice(1)}</a>`)}</nav>
+<main class="shell"><h1>Settings</h1><div class="settings"><nav class="settings-nav" aria-label="Settings">${settingsSections.map(name => html`<a class="nav-link" href="/settings/${name}" ${name === section ? html`aria-current="page"` : ''}>${sectionTitle(name)}</a>`)}</nav>
 <div class="settings-body" id="settings" data-section="${section}">${SECTIONS[section](context)}
 <p class="notice" id="status" role="status" hidden></p>
 <div class="form-actions"><button class="button" type="button" id="discard">Discard</button><button class="button button-primary" type="button" id="save">Save changes</button></div></div></div></main>`

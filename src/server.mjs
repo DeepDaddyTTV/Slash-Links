@@ -54,7 +54,7 @@ function safeNext(value) {
   return value;
 }
 
-export function createServer({ config, settings, links, auth, oidc, log = console.error }) {
+export function createServer({ config, settings, links, auth, oidc, discovery, log = console.error }) {
   const data = name => path.join(config.dataDir, name);
   const readText = name => { try { return fs.readFileSync(data(name), 'utf8'); } catch (error) { if (error.code === 'ENOENT') return ''; throw error; } };
   const customLogo = () => Object.entries(LOGOS).find(([, name]) => fs.existsSync(data(name)));
@@ -156,7 +156,7 @@ export function createServer({ config, settings, links, auth, oidc, log = consol
       if (!user) return redirect(response, loginPath(pathname));
       if (!user.admin) return redirect(response, '/');
       return page(response, 200, pages.settingsPage({
-        values, scheme, user, section, settings: settings.describe(), account: auth.account, origin: config.origin, redirectUri: oidc.redirectUri,
+        isOpen: settings.isOpen, values, scheme, user, section, settings: settings.describe(), account: auth.account, origin: config.origin, redirectUri: oidc.redirectUri,
         code: { css: readText('custom.css'), js: readText('custom.js') }
       }));
     }
@@ -199,8 +199,13 @@ export function createServer({ config, settings, links, auth, oidc, log = consol
       });
       // New rules about who may sign in apply to people who are signed in already.
       if (changed.some(key => key.startsWith('oidc') && key !== 'oidcName') || changed.includes('authMethod')) auth.closeSessions('oauth');
+      if (changed.some(key => key.startsWith('discovery') || key.startsWith('auth'))) discovery.reset();
       return json(response, 200, { changed });
     }
+    if (route === 'GET /api/discovery') return json(response, 200, discovery.state());
+    if (route === 'POST /api/discovery') return json(response, 202, discovery.start());
+    if (route === 'DELETE /api/discovery') return json(response, 200, discovery.stop());
+    if (route === 'POST /api/discovery/test') return json(response, 200, await discovery.test(await readJson(request)));
     if (route === 'PUT /api/custom') {
       const { css, js } = await readJson(request, 1024 * KB);
       if (typeof css !== 'string' || typeof js !== 'string') throw new UserError(400, 'Send css and js as text.');

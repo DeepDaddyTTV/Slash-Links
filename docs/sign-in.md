@@ -43,6 +43,8 @@ If OAuth is set with container variables, including `OIDC_ADMIN_GROUP`, before t
 
 Set `AUTH_METHOD: external` if your reverse proxy already asks people to sign in. Slash-Links then lets everyone in as an admin. Make sure the container cannot be reached around the proxy: do not publish its port, and put it on a network that only the proxy shares.
 
+[Find apps](find-apps.html#copies-without-a-sign-in) can then only be set up with container variables.
+
 ## Skip the sign-in at home
 
 `AUTH_REQUIRED: disabled_for_local` lets devices with a private network address in without signing in. They get full access, including the settings.

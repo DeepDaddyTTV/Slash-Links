@@ -5,6 +5,7 @@ Short names for everything on your network. Type `go/photos` in your browser and
 ![The link list in dark mode](docs/assets/links-dark.png)
 
 - **One small container.** Links live in a plain file that you can read and back up.
+- **Finds your apps.** Search your network by address, or read the names from Traefik, and pick what to add.
 - **Sign-in built in.** Username and password, OAuth (OpenID Connect), or your own proxy.
 - **Yours to style.** Name, logo, colors, dark and light themes, custom CSS and JavaScript.
 - **Fully configurable.** Use the settings pages or container variables.

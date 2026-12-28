@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Find apps on your network from the Add link menu, by IP address or by the names in Traefik, and add several at once. It is off until you turn it on.
+
 ## 1.0.0
 
 First release of Slash-Links.

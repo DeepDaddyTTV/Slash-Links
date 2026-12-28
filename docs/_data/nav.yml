@@ -2,6 +2,7 @@
 - { title: Install, url: /install.html }
 - { title: Make go/ work, url: /network.html }
 - { title: Settings, url: /settings.html }
+- { title: Find apps, url: /find-apps.html }
 - { title: Sign-in, url: /sign-in.html }
 - { title: Appearance, url: /appearance.html }
 - { title: Backup and import, url: /backup.html }

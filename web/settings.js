@@ -150,3 +150,16 @@ if (root.dataset.section === 'appearance') {
     catch (error) { say(error.message, true); }
   });
 }
+
+if (root.dataset.section === 'discovery') {
+  $('#test-proxy')?.addEventListener('click', async event => {
+    const value = key => root.querySelector(`[data-setting=${key}]`).value;
+    event.target.disabled = true;
+    $('#test-result').textContent = 'Connecting.';
+    try {
+      const { names } = await api('/api/discovery/test', { method: 'POST', body: { url: value('discoveryProxyUrl'), username: value('discoveryProxyUsername'), password: value('discoveryProxyPassword') } });
+      $('#test-result').textContent = `Connected. ${names} ${names === 1 ? 'name' : 'names'} found.`;
+    } catch (error) { $('#test-result').textContent = error.message; }
+    finally { event.target.disabled = false; }
+  });
+}
