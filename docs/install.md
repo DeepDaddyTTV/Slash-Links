@@ -42,7 +42,7 @@ docker compose up -d
 | Image tag | What you get |
 |---|---|
 | `latest` or `stable` | The newest release. Use this unless you want to help test. |
-| `1.0.0` | One exact release. It never changes. |
+| `1.1.0` | One exact release. It never changes. |
 | `dev` | Work in progress from the `dev` branch. It can break, so back up your data folder first. |
 
 ## Why the network line is there
