@@ -3,6 +3,7 @@ services:
     image: ghcr.io/deepdaddyttv/slash-links:latest
     container_name: slash-links
     restart: unless-stopped
+    network_mode: bridge # Uses the network Docker already has, so no new one can clash with yours.
     ports:
       - "8787:8787"
     environment:

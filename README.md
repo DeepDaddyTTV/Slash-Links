@@ -19,6 +19,7 @@ services:
   slash-links:
     image: ghcr.io/deepdaddyttv/slash-links:latest
     restart: unless-stopped
+    network_mode: bridge
     ports:
       - "8787:8787"
     environment:

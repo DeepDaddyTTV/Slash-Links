@@ -25,6 +25,27 @@ In the admin console under DNS, add your own DNS server for your domain, and add
 
 Browsers open `http://go` on port 80. If nothing else uses that port, publish it with `80:8787`. Otherwise let your reverse proxy pass both names to the container.
 
+### Join your proxy's network
+
+If the proxy runs in Docker too, both containers must share a network. Remove the `network_mode: bridge` and `ports` lines, and join the network your proxy already uses. Replace `proxy` with its name, which `docker network ls` shows:
+
+```yaml
+services:
+  slash-links:
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+```
+
+`external: true` means Docker uses that network and does not create one.
+
+If you would rather create a network, always give it a range that you have checked. It must not overlap your home network, your VPN or another Docker network. Tailscale uses `100.64.0.0/10`.
+
+If the proxy runs outside Docker, keep both lines and send it to port 8787 of the machine.
+
 ### Traefik
 
 ```yaml

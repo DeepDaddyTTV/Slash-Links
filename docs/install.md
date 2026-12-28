@@ -16,6 +16,7 @@ services:
     image: ghcr.io/deepdaddyttv/slash-links:latest
     container_name: slash-links
     restart: unless-stopped
+    network_mode: bridge
     ports:
       - "8787:8787"
     environment:
@@ -43,6 +44,12 @@ docker compose up -d
 | `latest` or `stable` | The newest release. Use this unless you want to help test. |
 | `1.0.0` | One exact release. It never changes. |
 | `dev` | Work in progress from the `dev` branch. It can break, so back up your data folder first. |
+
+## Why the network line is there
+
+`network_mode: bridge` makes Slash-Links use the network that Docker already has. Without it, Docker creates a new network and picks an address range for it. That range can overlap your home network, and then other containers on the same machine can no longer reach your devices.
+
+If you use a reverse proxy in Docker, join its network instead. See [Make go/ work](network.html#join-your-proxys-network).
 
 ## Create your account
 
