@@ -21,9 +21,10 @@ const CUSTOM_POLICY = "default-src 'none'; script-src 'self'; style-src 'self' '
 const COMMON = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
 const LOGOS = { 'image/png': 'logo.png', 'image/svg+xml': 'logo.svg' };
 const KB = 1024;
-// Everything an API key may do besides links, and only with admin access. The account, the sign-in and Find apps stay with people.
-const KEY_ROUTES = new Set(['GET /api/export', 'POST /api/import', 'GET /api/settings', 'PUT /api/settings', 'GET /api/custom', 'PUT /api/custom', 'PUT /api/logo', 'DELETE /api/logo']);
-export const KEY_PAGES = ['general', 'appearance'];
+// Everything an API key may do besides links, and only with admin access. The account and the sign-in stay with people.
+const KEY_ROUTES = new Set(['GET /api/export', 'POST /api/import', 'GET /api/settings', 'PUT /api/settings', 'GET /api/custom', 'PUT /api/custom', 'PUT /api/logo', 'DELETE /api/logo',
+  'GET /api/discovery', 'POST /api/discovery', 'DELETE /api/discovery']);
+export const KEY_PAGES = ['general', 'discovery', 'appearance'];
 
 function send(response, status, type, content, headers = {}) {
   response.writeHead(status, { ...COMMON, 'content-type': type, 'cache-control': 'no-store', 'content-length': Buffer.byteLength(content), ...headers });
@@ -213,7 +214,7 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     if (route === 'PUT /api/settings') {
       const changes = await readJson(request, 100 * KB);
       if (byKey && Object.keys(changes).some(key => Object.hasOwn(SETTINGS, key) && !KEY_PAGES.includes(SETTINGS[key].page))) {
-        throw new UserError(403, 'An API key cannot change the sign-in or Find apps. Use the settings pages.');
+        throw new UserError(403, 'An API key cannot change the sign-in. Use the settings pages.');
       }
       const changed = settings.update(changes, next => {
         if (next.dashboardAlias !== settings.values.dashboardAlias && links.has(next.dashboardAlias)) throw new UserError(409, 'A link already uses that dashboard shortcut.');
@@ -224,7 +225,7 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
       return json(response, 200, { changed });
     }
     if (route === 'GET /api/discovery') return json(response, 200, discovery.state());
-    if (route === 'POST /api/discovery') return json(response, 202, discovery.start());
+    if (route === 'POST /api/discovery') return json(response, 202, await discovery.start(await readJson(request)));
     if (route === 'DELETE /api/discovery') return json(response, 200, discovery.stop());
     if (route === 'POST /api/discovery/test') return json(response, 200, await discovery.test(await readJson(request)));
     if (route === 'GET /api/custom') return json(response, 200, { css: readText('custom.css'), js: readText('custom.js') });

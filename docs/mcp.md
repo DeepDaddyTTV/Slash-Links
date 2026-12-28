@@ -12,6 +12,7 @@ You can ask it to:
 - check why `go/` does not work on your computer
 - add, change, delete, import and export links
 - change the name, logo, theme, colors and other general settings
+- find the apps on your server and add the ones you pick
 - write custom CSS and JavaScript for you
 
 It runs on your own computer and talks only to your Slash-Links. You need [Node.js](https://nodejs.org) 24 or newer with Git, or Docker.
@@ -86,7 +87,7 @@ If the agent runs on the server itself, it can use the `.env` file from above. A
 | `API_KEY_ACCESS` | What the agent may do |
 |---|---|
 | `links` | See, add, change and delete links |
-| `admin` | Also import, export, and change the general settings, appearance, logo, custom CSS and custom JavaScript |
+| `admin` | Also import, export, and find apps, and change the general settings, Find apps, appearance, logo, custom CSS and custom JavaScript |
 
 Custom JavaScript runs for everyone who opens the list, with their sign-in. A script could do anything that you can do there, so treat an `admin` key like your password and read a script before you agree to it.
 
@@ -98,9 +99,14 @@ These stay with you, on the settings pages or in the Compose file:
 
 - the account and its password
 - who may sign in, and what needs a sign-in
-- Find apps
 
 It also does not start containers. It writes the Compose file, and you or your agent run it.
+
+## Find apps
+
+[Find apps](find-apps.html) has to be on. An agent then searches your server, or one other device that you name, and shows you what it found. It cannot search a whole network, and it can start up to five searches an hour, so it cannot go through a network address by address either.
+
+It needs a Slash-Links that searches one device at a time. With an older version, the agent refuses to search.
 
 ## Copies without a sign-in
 

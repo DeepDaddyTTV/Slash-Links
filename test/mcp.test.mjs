@@ -52,7 +52,7 @@ test('a links key manages links and nothing else', async t => {
   assert.equal((await send('POST', '/api/links', link('photos'))).status, 201);
   assert.equal((await send('GET', '/api/links')).body.links.length, 2);
   assert.equal((await send('GET', '/api/app')).body.access, 'links');
-  for (const [method, url, body] of [['GET', '/api/export'], ['POST', '/api/import', {}], ['GET', '/api/settings'], ['PUT', '/api/settings', { appName: 'X' }], ['GET', '/api/custom'], ['PUT', '/api/custom', { css: '', js: '' }], ['PUT', '/api/logo', '<svg/>'], ['DELETE', '/api/logo'], ['PUT', '/api/account', {}]]) {
+  for (const [method, url, body] of [['GET', '/api/export'], ['POST', '/api/import', {}], ['GET', '/api/settings'], ['PUT', '/api/settings', { appName: 'X' }], ['GET', '/api/custom'], ['PUT', '/api/custom', { css: '', js: '' }], ['POST', '/api/discovery', {}], ['GET', '/api/discovery'], ['PUT', '/api/logo', '<svg/>'], ['DELETE', '/api/logo'], ['PUT', '/api/account', {}]]) {
     assert.equal((await send(method, url, body)).status, 403, `${method} ${url}`);
   }
   assert.equal((await app.send('GET', '/api/links', bearer(`${key}x`))).status, 401);
@@ -62,15 +62,15 @@ test('a links key manages links and nothing else', async t => {
   assert.equal((await app.get('/settings/general', bearer(key))).status, 302);
 });
 
-test('an admin key cannot touch the sign-in, the account or Find apps', async t => {
+test('an admin key cannot touch the sign-in or the account', async t => {
   const app = await start(t, { env: { API_KEY: key, API_KEY_ACCESS: 'admin' } });
   await app.send('PUT', '/api/custom', { body: { css: 'a{}', js: 'let a' } });
   const send = (method, url, body) => app.send(method, url, { ...bearer(key), body });
-  for (const changes of [{ authMethod: 'external' }, { authRequired: 'disabled_for_local' }, { listRequiresLogin: false }, { redirectsRequireLogin: false }, { oidcAdminGroup: 'x' }, { discovery: true }, { appName: 'X', authMethod: 'external' }]) {
+  for (const changes of [{ authMethod: 'external' }, { authRequired: 'disabled_for_local' }, { listRequiresLogin: false }, { redirectsRequireLogin: false }, { oidcAdminGroup: 'x' }, { appName: 'X', authMethod: 'external' }]) {
     assert.equal((await send('PUT', '/api/settings', changes)).status, 403, JSON.stringify(changes));
   }
   assert.equal(app.settings.values.appName, 'Slash-Links');
-  for (const [method, url, body] of [['PUT', '/api/account', {}], ['POST', '/api/discovery'], ['GET', '/api/discovery'], ['POST', '/api/discovery/test', {}]]) {
+  for (const [method, url, body] of [['PUT', '/api/account', {}], ['POST', '/api/discovery/test', {}]]) {
     assert.equal((await send(method, url, body)).status, 403, `${method} ${url}`);
   }
   assert.equal((await send('PUT', '/api/custom', { css: 'b{}', js: 'let b' })).status, 200);
@@ -152,6 +152,40 @@ test('the custom code of version 1.0.0 can be read and changed', async t => {
   assert.deepEqual(code, { css: 'b{}', js: 'let a' });
 });
 
+test('the MCP server searches one device at a time, and only a few times', async t => {
+  const tried = new Set();
+  const network = { reach: host => { tried.add(host); return null; }, interfaces: () => ({}) };
+  const { run } = await pair(t, { network, env: { API_KEY: key, API_KEY_ACCESS: 'admin' } });
+  assert.match((await run('find_apps')).error, /turned off/);
+  assert.deepEqual((await run('update_settings', { discovery: true, discoveryHost: '10.9.0.1' })).changed, ['discovery', 'discoveryHost']);
+  const own = await run('find_apps');
+  assert.equal(own.device, '10.9.0.1');
+  assert.equal(own.running, false);
+  assert.equal((await run('find_apps', { address: '10.9.0.7' })).device, '10.9.0.7');
+  assert.deepEqual([...tried].sort(), ['10.9.0.1', '10.9.0.7']);
+  assert.match((await run('find_apps', { address: '10.9.0.0/24' })).error, /validation/);
+  assert.match((await run('find_apps', { address: '10.8.0.7' })).error, /same network/);
+  assert.equal((await run('get_found_apps')).device, '10.9.0.7');
+  await run('find_apps');
+  await run('find_apps');
+  assert.match((await run('find_apps')).error, /5 searches/);
+});
+
+test('the MCP server refuses to search with a version that searches whole networks', async t => {
+  const asked = [];
+  const server = http.createServer((request, response) => { asked.push(`${request.method} ${request.url}`); response.end('{"discovery":{"value":true},"discoveryRanges":{"value":"10.0.0.0/24"}}'); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const { run } = await connect(t, { SLASH_LINKS_URL: `http://127.0.0.1:${server.address().port}` });
+  assert.match((await run('find_apps')).error, /whole networks/);
+  assert.deepEqual(asked, ['GET /api/settings']);
+});
+
+test('on a copy without a sign-in, only the container sets up Find apps', async t => {
+  const { run } = await pair(t, { secret: null, setup: false, env: { AUTH_METHOD: 'external' } });
+  assert.match((await run('update_settings', { discovery: true, discoveryHost: '10.9.0.1' })).error, /container variables/);
+});
+
 test('the MCP server explains what is missing', async t => {
   const closed = await pair(t, { secret: null });
   assert.match((await closed.run('list_links')).error, /API_KEY/);
@@ -205,8 +239,8 @@ test('tools say whether they can overwrite something', async t => {
   const { tools } = await client.listTools();
   const names = check => tools.filter(check).map(tool => tool.name).sort();
   assert.deepEqual(names(tool => tool.annotations.destructiveHint), ['delete_link', 'import_links', 'reset_logo', 'set_custom_css', 'set_custom_javascript', 'set_logo', 'update_link', 'update_settings']);
-  assert.deepEqual(names(tool => !tool.annotations.readOnlyHint && !tool.annotations.destructiveHint), ['add_link']);
-  assert.ok(!Object.keys(tools.find(tool => tool.name === 'update_settings').inputSchema.properties).some(key => /auth|oidc|login|discovery/i.test(key)));
+  assert.deepEqual(names(tool => !tool.annotations.readOnlyHint && !tool.annotations.destructiveHint), ['add_link', 'find_apps']);
+  assert.ok(!Object.keys(tools.find(tool => tool.name === 'update_settings').inputSchema.properties).some(key => /auth|oidc|login|password/i.test(key)));
 });
 
 test('a prepared installation never lets Docker pick a network range, and holds no secrets', () => {
@@ -237,5 +271,7 @@ test('a prepared installation refuses values that the container would refuse', (
   assert.throws(prepare({ OIDC_CLIENT_SECRET: 'x' }), /secret/);
   assert.throws(prepare({ ADMIN_PASSWORD: 'x' }), /secret/);
   assert.throws(prepare({ DISCOVERY: 'true' }), /Find apps/);
+  assert.throws(prepare({ DISCOVERY_HOST: '10.0.0.0/24' }), /one address/);
+  assert.match(prepare({ DISCOVERY: 'true', DISCOVERY_HOST: '10.0.0.2' })().compose, /DISCOVERY_HOST: "10\.0\.0\.2"/);
   assert.throws(prepare({ 'X\n  privileged': 'true' }), /not a setting/);
 });

@@ -5,7 +5,7 @@ import test from 'node:test';
 import { origin, start } from './helpers.mjs';
 
 test('every page and file loads with a strict policy', async t => {
-  const { get } = await start(t, { env: { DISCOVERY: 'true', DISCOVERY_RANGES: '10.9.0.0/29' } });
+  const { get } = await start(t, { env: { DISCOVERY: 'true', DISCOVERY_HOST: '10.9.0.1' } });
   for (const url of ['/', '/settings/general', '/settings/login', '/settings/discovery', '/settings/appearance']) {
     const result = await get(url);
     assert.equal(result.status, 200, url);
