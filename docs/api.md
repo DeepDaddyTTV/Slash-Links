@@ -13,7 +13,7 @@ The pages use a small JSON API on the manager address. It uses the same sign-in 
 | `PUT /api/links/ALIAS` | Changes a link. |
 | `DELETE /api/links/ALIAS` | Deletes a link. |
 | `GET /api/export` | Exports all links. Admins only. |
-| `POST /api/discovery` | Starts a search for apps, or joins the one that is running. Admins only. |
+| `POST /api/discovery` | Starts a search for apps on your server. Add `address` to search another device on the same network. Admins only. |
 | `GET /api/discovery` | Shows the progress and results of the last search. Admins only. |
 | `DELETE /api/discovery` | Stops the search and keeps what it found. Admins only. |
 | `GET /api/app` | Gives the site name, version and short address, and whether the list needs a sign-in. No sign-in needed. |

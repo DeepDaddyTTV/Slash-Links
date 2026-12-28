@@ -214,7 +214,7 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
       return json(response, 200, { changed });
     }
     if (route === 'GET /api/discovery') return json(response, 200, discovery.state());
-    if (route === 'POST /api/discovery') return json(response, 202, discovery.start());
+    if (route === 'POST /api/discovery') return json(response, 202, await discovery.start(await readJson(request)));
     if (route === 'DELETE /api/discovery') return json(response, 200, discovery.stop());
     if (route === 'POST /api/discovery/test') return json(response, 200, await discovery.test(await readJson(request)));
     if (route === 'PUT /api/custom') {

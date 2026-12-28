@@ -179,7 +179,7 @@ ${passwordField('account-repeat', 'Repeat new password', 'new-password')}
 ${card('Find apps', 'Searches your network for apps and lists them under Add link.', html`${isOpen && html`<p class="notice">This copy has no sign-in for some or all visitors, and they can search and see the results. That is why these settings can only be changed where the container is set up.</p>`}
 ${check(settings, 'discovery', 'Turn on Find apps', true, false, 'Only admins can search. Nothing is searched until an admin starts it, and results are not saved.')}`)}
 ${card('Address search', 'Finds apps by IP address.', html`<div class="grid">
-${field(settings, 'discoveryRanges', { mono: true, wide: true, placeholder: '10.0.0.0/24', hint: 'Private addresses only, up to 1,024 in total. Separate ranges and single addresses with commas.' })}
+${field(settings, 'discoveryHost', { mono: true, wide: true, placeholder: '10.0.0.2', hint: 'Every search starts with this device. You can enter another one on the same network when you search.' })}
 ${field(settings, 'discoveryPorts', { mono: true, wide: true, placeholder: DEFAULT_PORTS.join(', '), hint: 'Up to 50. Leave this empty to use the usual app ports.' })}</div>`)}
 ${card('Names from your reverse proxy', html`Finds apps by subdomain, such as <span class="code">books.example.net</span>. Slash-Links only reads the list of names.`, html`<div class="grid">
 ${select(settings, 'discoveryProxy', [['none', 'None'], ['traefik', 'Traefik']])}

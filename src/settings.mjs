@@ -47,23 +47,16 @@ const issuer = value => {
   return clean;
 };
 const PRIVATE = [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['100.64.0.0', 10]];
-const MOST_ADDRESSES = 1024;
 const MOST_PORTS = 50;
 export const DEFAULT_PORTS = [80, 81, 443, 3000, 3001, 5000, 5001, 5055, 7878, 8000, 8080, 8081, 8096, 8123, 8443, 8888, 8989, 9000, 9090, 9443];
 export const toNumber = address => address.split('.').reduce((total, part) => total * 256 + Number(part), 0);
 
-export const addressRanges = value => value.split(',').map(item => item.trim()).filter(Boolean).map(item => {
-  const [address, bits = '32', ...rest] = item.split('/');
-  if (net.isIP(address) !== 4 || rest.length || !/^\d{1,2}$/.test(bits) || Number(bits) > 32) throw 'must be a list such as 10.0.0.0/24, 10.0.1.5';
-  const size = 2 ** (32 - Number(bits));
-  const number = toNumber(address);
-  const first = number - number % size;
-  if (!PRIVATE.some(([start, prefix]) => Number(bits) >= prefix && first >= toNumber(start) && first < toNumber(start) + 2 ** (32 - prefix))) throw 'can only contain private or Tailscale addresses';
-  return { text: item, first, size };
-});
-const ranges = value => {
-  const clean = list(value);
-  if (addressRanges(clean).reduce((total, range) => total + range.size, 0) > MOST_ADDRESSES) throw 'can hold up to 1,024 addresses';
+const device = value => {
+  const clean = text(15)(value);
+  if (!clean) return '';
+  if (net.isIP(clean) !== 4) throw 'must be one address such as 10.0.0.2';
+  const number = toNumber(clean);
+  if (!PRIVATE.some(([start, prefix]) => number >= toNumber(start) && number < toNumber(start) + 2 ** (32 - prefix))) throw 'must be a private or Tailscale address';
   return clean;
 };
 export const portList = value => [...new Set(value.split(',').map(item => item.trim()).filter(Boolean).map(item => {
@@ -99,7 +92,7 @@ export const SETTINGS = {
   oidcAdminGroup: define('login', 'OIDC_ADMIN_GROUP', 'Admin group', '', text(200)),
 
   discovery: define('discovery', 'DISCOVERY', 'Find apps', false, boolean),
-  discoveryRanges: define('discovery', 'DISCOVERY_RANGES', 'Addresses to search', '', ranges),
+  discoveryHost: define('discovery', 'DISCOVERY_HOST', 'Address of this server', '', device),
   discoveryPorts: define('discovery', 'DISCOVERY_PORTS', 'Ports to check', '', ports),
   discoveryProxy: define('discovery', 'DISCOVERY_PROXY', 'Proxy', 'none', choice('none', 'traefik')),
   discoveryProxyUrl: define('discovery', 'DISCOVERY_PROXY_URL', 'API address', '', issuer),
@@ -166,12 +159,18 @@ export class Settings {
     if (values.oidcIssuer.startsWith('http:') && !this.config.oidcAllowHttp) {
       return 'The OAuth issuer address must start with https://. Set OIDC_ALLOW_HTTP=true to allow http on a private network.';
     }
-    if (values.discovery && !values.discoveryRanges && values.discoveryProxy === 'none') return 'Find apps needs addresses to search, or a proxy.';
+    if (values.discovery && !this.#server(values) && values.discoveryProxy === 'none') return 'Find apps needs the address of this server, or a proxy.';
     if (values.discovery && values.discoveryProxy === 'traefik' && !values.discoveryProxyUrl) return 'Traefik needs an API address.';
     return null;
   }
 
   get values() { return this.#values; }
+  // A container cannot see the address of the machine it runs on, unless people open Slash-Links by that address.
+  #server(values) {
+    if (values.discoveryHost) return values.discoveryHost;
+    try { return device(this.config.managerHost); } catch { return ''; }
+  }
+  get serverAddress() { return this.#server(this.#values); }
   get isOpen() { return isOpen(this.#values); }
   isLocked(key) { return key in this.#env || (this.isOpen && isDiscovery(key)); }
   check(key, value) {

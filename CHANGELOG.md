@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Find apps on your network from the Add link menu, by IP address or by the names in Traefik, and add several at once. It is off until you turn it on.
+- Find the apps on your server, or on another device on the same network, from the Add link menu. It can also read names from Traefik. It is off until you turn it on.
 - An iPhone and iPad app can read the site name and short address before sign-in, so connecting only needs the server's address.
 - The page for a missing shortcut shows your logo and the app's fonts.
 

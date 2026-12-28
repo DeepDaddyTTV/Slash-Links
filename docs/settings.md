@@ -55,7 +55,7 @@ If you change the short address, it needs its own DNS entry too. See [Make go/ w
 | Variable | What it sets | Default |
 |---|---|---|
 | `DISCOVERY` | `true` adds Find apps to the Add link menu. | `false` |
-| `DISCOVERY_RANGES` | Addresses to search, such as `10.0.0.0/24, 10.0.1.5`. | Empty |
+| `DISCOVERY_HOST` | Address of your server, where every search starts. | Empty |
 | `DISCOVERY_PORTS` | Ports to check, separated by commas. Empty uses the usual app ports. | Empty |
 | `DISCOVERY_PROXY` | Where to read names from: `none` or `traefik`. | `none` |
 | `DISCOVERY_PROXY_URL` | API address of the proxy. | Empty |

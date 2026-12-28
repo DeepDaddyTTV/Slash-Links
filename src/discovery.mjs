@@ -4,30 +4,19 @@ import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import { UserError } from './errors.mjs';
-import { ALIAS, DEFAULT_PORTS, addressRanges, portList, toNumber } from './settings.mjs';
+import { ALIAS, DEFAULT_PORTS, portList, toNumber } from './settings.mjs';
 
-// Docker Desktop passes every connection through one process. Many at once slow down all other containers.
-const AT_ONCE = 16;
+// Docker Desktop passes every connection through one process. Many at once, or searching addresses where
+// nothing exists, disturb all other containers. So a search covers one device, a few ports at a time.
+const AT_ONCE = 4;
 const CONNECT_WAIT = 1500;
-// A range is first checked on these ports, and only addresses that react get the full list.
-const FIRST_PORTS = [80, 443, 8080];
 const ANSWER_WAIT = 4000;
 const PAGE_LIMIT = 64 * 1024;
 const API_LIMIT = 5 * 1024 * 1024;
 const HTTPS_FIRST = new Set([443, 8443, 9443]);
 const GENERIC = /^(?:sign[ -]?in|log[ -]?in|login page|home|homepage|dashboard|welcome|index|web ?ui|loading\W*)$/i;
 
-const toAddress = number => [24, 16, 8, 0].map(shift => (number >>> shift) & 255).join('.');
-
-function addressesIn(ranges) {
-  const found = new Set();
-  for (const { first, size } of ranges) {
-    // The first and last address of a network belong to the network itself.
-    const edge = size > 2 ? 1 : 0;
-    for (let at = edge; at < size - edge; at++) found.add(toAddress(first + at));
-  }
-  return [...found];
-}
+const network = address => address.split('.').slice(0, 3).join('.');
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', middot: '·' };
 export function pageName(text) {
@@ -88,25 +77,41 @@ export class Discovery {
   reset() { this.#job?.stop.abort(); this.#job = null; }
   stop() { this.#assertOn(); this.#job?.stop.abort(); return this.state(); }
 
-  // A search that is already running is shared, so two people can never start two.
-  start() {
+  // One device on the same network as the server, so a copy without a sign-in cannot be pointed anywhere else.
+  #device(address) {
+    const server = this.settings.serverAddress;
+    if (address === undefined || address === '') return server;
+    const wanted = this.settings.check('discoveryHost', address);
+    if (!server) throw new UserError(400, 'Add the address of this server under Settings, Find apps first.');
+    if (network(wanted) !== network(server)) throw new UserError(400, `Enter a device on the same network as this server. Its address starts with ${network(server)}.`);
+    return wanted;
+  }
+
+  // Only one search runs at a time, whoever starts it.
+  async start({ address } = {}) {
     this.#assertOn();
-    if (this.#job?.running) return this.state();
+    const device = this.#device(address);
+    while (this.#job?.running && this.#job.stop.signal.aborted) await this.#job.done;
+    this.#assertOn();
+    if (this.#job?.running) {
+      if (this.#job.device === device) return this.state();
+      throw new UserError(409, `A search of ${this.#job.device || 'your proxy'} is still running. Try again when it is done.`);
+    }
     const values = this.settings.values;
-    const own = this.#ownNetworks();
-    const mine = new Set(own.map(item => item.address));
-    const ranges = addressRanges(values.discoveryRanges);
-    const addresses = addressesIn(ranges).filter(address => !mine.has(address));
-    const job = this.#job = { running: true, checked: 0, total: addresses.length, answered: 0, apps: new Map(), behind: new Map(), problems: [], stop: new AbortController() };
+    const ports = portList(values.discoveryPorts);
+    const list = !device ? [] : ports.length ? ports : DEFAULT_PORTS;
+    const job = this.#job = { device, running: true, checked: 0, total: list.length, answered: 0, apps: new Map(), behind: new Map(), problems: [], stop: new AbortController() };
     setMaxListeners(0, job.stop.signal);
-    job.done = this.#run(job, values, addresses)
+    job.done = this.#run(job, values, list)
       .catch(error => { this.log(error); job.problems.push('The search stopped because of a problem on the server. Check the container log.'); })
       .finally(() => {
         job.running = false;
-        const covered = ranges.find(range => own.some(item => range.first < item.first + item.size && item.first < range.first + range.size));
-        if (!job.answered && covered && !job.stop.signal.aborted) {
-          job.problems.push(`This container's own network covers ${covered.text}. If that is a Docker network, your devices there cannot be reached. Give the container's network a different range, then search again.`);
-        }
+        if (!device || job.answered || job.stop.signal.aborted) return;
+        const number = toNumber(device);
+        const covered = this.#ownNetworks().some(item => item.address !== device && number >= item.first && number < item.first + item.size);
+        job.problems.push(covered
+          ? `Nothing answered at ${device}. This container's own network covers that address. If that is a Docker network, your devices there cannot be reached. Give the container's network a different range, then search again.`
+          : `Nothing answered at ${device}. Check the address, and that the device is on.`);
       });
     return this.state();
   }
@@ -121,7 +126,7 @@ export class Discovery {
     });
   }
 
-  async #run(job, values, addresses) {
+  async #run(job, values, ports) {
     const { signal } = job.stop;
     if (values.discoveryProxy === 'traefik') {
       try {
@@ -138,35 +143,15 @@ export class Discovery {
         job.problems.push(error.message);
       }
     }
-    const ports = portList(values.discoveryPorts);
-    const list = ports.length ? ports : DEFAULT_PORTS;
-    const chosen = list.filter(port => FIRST_PORTS.includes(port));
-    const first = chosen.length ? chosen : list.slice(0, FIRST_PORTS.length);
-    const rest = list.filter(port => !first.includes(port));
-    // Addresses that were entered one by one always get the full list.
-    const single = new Set(addressRanges(values.discoveryRanges).filter(range => range.size === 1).map(range => toAddress(range.first)));
-    const work = [];
-    for (const address of addresses) {
-      const state = { left: first.length, alive: single.has(address), full: false };
-      for (const port of first) work.push({ address, port, state });
-    }
     let next = 0;
     const worker = async () => {
-      while (next < work.length && !signal.aborted) {
-        const { address, port, state } = work[next++];
-        const { alive, found } = await this.#probe(address, port, list, signal);
-        state.alive ||= alive;
+      while (next < ports.length && !signal.aborted) {
+        const found = await this.#probe(job.device, ports[next++], ports, signal);
         if (found) this.#add(job, found);
-        if (--state.left) continue;
-        if (state.alive && !state.full && rest.length) {
-          state.full = true;
-          state.left = rest.length;
-          for (const other of rest) work.push({ address, port: other, state });
-        } else job.checked++;
+        job.checked++;
       }
     };
-    // The last worker to finish an address may add more work, so idle workers start again until none is left.
-    while (next < work.length && !signal.aborted) await Promise.all(Array.from({ length: Math.min(AT_ONCE, work.length - next) }, worker));
+    await Promise.all(Array.from({ length: Math.min(AT_ONCE, ports.length) }, worker));
   }
 
   #add(job, { address, name }) {
@@ -179,24 +164,21 @@ export class Discovery {
 
   async #probe(host, port, ports, signal) {
     for (const scheme of HTTPS_FIRST.has(port) ? ['https', 'http'] : ['http', 'https']) {
-      if (signal.aborted) return { alive: false };
+      if (signal.aborted) return null;
       const base = new URL(`${scheme}://${host}:${port}/`);
-      const { connected, refused, answer } = await this.#visit(base, ports, signal);
-      if (!connected) return { alive: refused };
-      if (answer === 'moved') return { alive: true };
+      const { connected, answer } = await this.#visit(base, ports, signal);
+      if (!connected || answer === 'moved') return null;
       // Some servers answer 400 when they expect https, so that one is worth another try.
-      if (answer && (answer.status < 400 || [401, 403].includes(answer.status))) return { alive: true, found: { address: base.origin, name: answer.name } };
-      if (answer && answer.status !== 400) return { alive: true };
+      if (answer && answer.status !== 400) return answer.status < 400 || [401, 403].includes(answer.status) ? { address: base.origin, name: answer.name } : null;
     }
-    // Docker Desktop can accept a connection to an address where nothing exists, so silence proves nothing.
-    return { alive: false };
+    return null;
   }
 
   async #visit(base, ports, signal) {
     let url = base;
     for (let step = 0; step < 4; step++) {
-      const { connected, status, headers, text, error } = await this.#get(url, { limit: PAGE_LIMIT, signal, cut: true, probe: true });
-      if (!status) return { connected: connected || step > 0, refused: error?.code === 'ECONNREFUSED', answer: null };
+      const { connected, status, headers, text } = await this.#get(url, { limit: PAGE_LIMIT, signal, cut: true, probe: true });
+      if (!status) return { connected: connected || step > 0, answer: null };
       const location = status >= 300 && status < 400 && headers.location;
       if (!location) return { connected, answer: { status, name: /html/i.test(headers['content-type'] ?? '') ? pageName(text) : '' } };
       let next;
@@ -299,7 +281,7 @@ export class Discovery {
   state() {
     this.#assertOn();
     const job = this.#job;
-    if (!job) return { running: false, checked: 0, total: 0, apps: [], problems: [] };
+    if (!job) return { device: this.settings.serverAddress, running: false, checked: 0, total: 0, apps: [], problems: [] };
     const links = this.links.list();
     const taken = new Set(links.map(link => link.alias));
     const saved = new Map(links.map(link => [originOf(link.target), link.alias]));
@@ -312,6 +294,6 @@ export class Discovery {
       if (free) taken.add(free);
       return { address, name, alias: free, source };
     });
-    return { running: job.running, checked: job.checked, total: job.total, apps, problems: job.problems };
+    return { device: job.device, running: job.running, checked: job.checked, total: job.total, apps, problems: job.problems };
   }
 }
