@@ -13,10 +13,10 @@ export const temporary = t => {
   return dir;
 };
 
-export async function start(t, { env = {}, setup = true, dataDir = temporary(t), network } = {}) {
+export async function start(t, { env = {}, setup = true, dataDir = temporary(t), network, port = 0 } = {}) {
   const logged = [];
   const app = await build({ BASE_URL: origin, DATA_DIR: dataDir, ...env }, error => logged.push(error), network);
-  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  await new Promise(resolve => app.server.listen(port, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => { app.server.close(resolve); app.server.closeAllConnections(); }));
   const state = { cookie: '' };
   const send = (method, url, { host = new URL(app.config.origin).host, body, cookie = state.cookie, headers = {} } = {}) => new Promise((resolve, reject) => {

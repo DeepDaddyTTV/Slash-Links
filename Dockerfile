@@ -14,6 +14,7 @@ COPY --from=packages /app/node_modules ./node_modules
 COPY package.json LICENSE ./
 COPY src ./src
 COPY web ./web
+COPY mcp ./mcp
 RUN mkdir /data && chown node:node /data
 USER node
 VOLUME /data

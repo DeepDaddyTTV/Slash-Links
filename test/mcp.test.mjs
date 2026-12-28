@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { Client as Mcp } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { prepareInstall } from '../mcp/install.mjs';
+import { loadConfig } from '../src/config.mjs';
+import { link, start } from './helpers.mjs';
+
+const token = 'a1'.repeat(32);
+const bearer = value => ({ cookie: '', headers: { authorization: `Bearer ${value}` } });
+const freePort = () => new Promise(resolve => {
+  const server = net.createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); });
+});
+
+// Runs the real program over stdio, the way an app does.
+async function connect(t, env = {}) {
+  const client = new Mcp({ name: 'test', version: '1' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../mcp/main.mjs', import.meta.url))], env: { PATH: process.env.PATH, ...env } }));
+  t.after(() => client.close());
+  const run = async (name, input = {}) => {
+    const { content, isError } = await client.callTool({ name, arguments: input });
+    return isError ? { error: content[0].text } : JSON.parse(content[0].text);
+  };
+  return { client, run };
+}
+async function pair(t, { env = {}, secret = token, ...options } = {}) {
+  const port = await freePort();
+  const address = `http://127.0.0.1:${port}`;
+  const app = await start(t, { port, env: { BASE_URL: address, SHORT_HOST: 'short.invalid', ...env }, ...options });
+  return { app, address, ...await connect(t, { SLASH_LINKS_URL: address, ...(secret ? { SLASH_LINKS_TOKEN: secret } : {}) }) };
+}
+
+test('the access token must be long, and its access must be known', () => {
+  assert.throws(() => loadConfig({ BASE_URL: 'http://a.test', API_TOKEN: 'short' }), /API_TOKEN must be/);
+  assert.throws(() => loadConfig({ BASE_URL: 'http://a.test', API_TOKEN: token, API_TOKEN_ACCESS: 'all' }), /API_TOKEN_ACCESS/);
+  assert.equal(loadConfig({ BASE_URL: 'http://a.test', API_TOKEN: token }).apiTokenAccess, 'links');
+});
+
+test('without API_TOKEN no token is accepted', async t => {
+  const app = await start(t);
+  for (const value of [token, 'null', 'undefined']) assert.equal((await app.send('GET', '/api/links', bearer(value))).status, 401);
+});
+
+test('a links token manages links and nothing else', async t => {
+  const app = await start(t, { env: { API_TOKEN: token } });
+  const send = (method, url, body) => app.send(method, url, { ...bearer(token), body });
+  assert.equal((await send('POST', '/api/links', link('photos'))).status, 201);
+  assert.equal((await send('GET', '/api/links')).body.links.length, 2);
+  assert.equal((await send('GET', '/api/app')).body.access, 'links');
+  for (const [method, url, body] of [['GET', '/api/export'], ['POST', '/api/import', {}], ['GET', '/api/settings'], ['PUT', '/api/settings', { appName: 'X' }], ['GET', '/api/custom'], ['PUT', '/api/custom', { css: '', js: '' }], ['PUT', '/api/account', {}]]) {
+    assert.equal((await send(method, url, body)).status, 403, `${method} ${url}`);
+  }
+  assert.equal((await app.send('GET', '/api/links', bearer(`${token}x`))).status, 401);
+  assert.equal((await app.send('GET', '/api/app', bearer(`${token}x`))).body.access, undefined);
+  assert.equal((await app.send('POST', '/api/links', { ...bearer(token), body: link('two'), headers: { ...bearer(token).headers, origin: 'https://evil.example' } })).status, 403);
+  assert.equal((await app.get('/', bearer(token))).status, 302, 'the pages still need a sign-in');
+  assert.equal((await app.get('/settings/general', bearer(token))).status, 302);
+});
+
+test('an admin token cannot touch the sign-in, the account, Find apps, the logo or scripts', async t => {
+  const app = await start(t, { env: { API_TOKEN: token, API_TOKEN_ACCESS: 'admin' } });
+  await app.send('PUT', '/api/custom', { body: { css: 'a{}', js: 'let a' } });
+  const send = (method, url, body) => app.send(method, url, { ...bearer(token), body });
+  for (const changes of [{ authMethod: 'external' }, { authRequired: 'disabled_for_local' }, { listRequiresLogin: false }, { redirectsRequireLogin: false }, { oidcAdminGroup: 'x' }, { discovery: true }, { appName: 'X', authMethod: 'external' }]) {
+    assert.equal((await send('PUT', '/api/settings', changes)).status, 403, JSON.stringify(changes));
+  }
+  assert.equal(app.settings.values.appName, 'Slash-Links');
+  for (const [method, url, body] of [['PUT', '/api/account', {}], ['POST', '/api/discovery'], ['GET', '/api/discovery'], ['POST', '/api/discovery/test', {}], ['PUT', '/api/logo', '<svg/>'], ['DELETE', '/api/logo']]) {
+    assert.equal((await send(method, url, body)).status, 403, `${method} ${url}`);
+  }
+  assert.equal((await send('PUT', '/api/custom', { css: 'b{}', js: 'let b' })).status, 403);
+  assert.equal((await send('PUT', '/api/custom', { css: 'b{}', js: 'let a' })).status, 200);
+  assert.deepEqual((await send('GET', '/api/custom')).body, { css: 'b{}', js: 'let a' });
+  assert.equal((await send('PUT', '/api/settings', { appName: 'Home' })).status, 200);
+});
+
+test('the MCP server manages links', async t => {
+  const { app, run } = await pair(t, { env: { API_TOKEN: token } });
+  assert.deepEqual(await run('add_link', link('photos')), link('photos'));
+  assert.match((await run('add_link', link('photos'))).error, /already exists/);
+  assert.equal((await run('list_links', { search: 'pho' })).links.length, 1);
+  const changed = await run('update_link', { alias: 'Photos', newAlias: 'pics' });
+  assert.deepEqual(changed, { before: link('photos'), after: link('pics') });
+  assert.deepEqual(await run('delete_link', { alias: 'pics' }), { deleted: link('pics') });
+  assert.equal(app.links.export().links.length, 0);
+  assert.match((await run('delete_link', { alias: 'pics' })).error, /no shortcut/);
+  assert.match((await run('delete_link', { alias: 'go' })).error, /dashboard/);
+  assert.match((await run('get_settings')).error, /only manage links/);
+  const check = await run('check_connection');
+  assert.equal(check.access, 'links');
+  assert.equal(check.needsAccount, false);
+  assert.equal(check.shortAddressWorks, false);
+});
+
+test('the MCP server changes settings, CSS and many links with an admin token', async t => {
+  const { app, run } = await pair(t, { env: { API_TOKEN: token, API_TOKEN_ACCESS: 'admin', TAGLINE: 'Fixed' } });
+  assert.deepEqual(await run('update_settings', { appName: 'Home', darkAccent: '#ff0000' }), { changed: ['appName', 'darkAccent'], before: { appName: 'Slash-Links', darkAccent: '' } });
+  assert.match((await run('update_settings', { tagline: 'New' })).error, /TAGLINE/);
+  assert.match((await run('update_settings', { authMethod: 'external' })).error, /authMethod/);
+  assert.equal(app.settings.values.authMethod, 'forms');
+  assert.equal((await run('get_settings')).appName.value, 'Home');
+  await app.send('PUT', '/api/custom', { body: { css: 'a{}', js: 'let a' } });
+  assert.deepEqual(await run('set_custom_css', { css: 'b{}' }), { saved: true, before: 'a{}' });
+  assert.equal(fs.readFileSync(path.join(app.dataDir, 'custom.js'), 'utf8'), 'let a');
+  assert.equal((await run('import_links', { links: [link('one'), link('two')], mode: 'preview' })).added, 2);
+  assert.equal(app.links.export().links.length, 0);
+  await run('import_links', { links: [link('one'), link('two')], mode: 'skip' });
+  assert.equal((await run('export_links')).links.length, 2);
+});
+
+test('the MCP server explains what is missing', async t => {
+  const closed = await pair(t, { secret: null });
+  assert.match((await closed.run('list_links')).error, /API_TOKEN/);
+  assert.equal((await closed.run('check_connection')).access, 'none');
+  const wrong = await connect(t, { SLASH_LINKS_URL: closed.address, SLASH_LINKS_TOKEN: 'b'.repeat(64) });
+  assert.match((await wrong.run('list_links')).error, /did not accept/);
+  const fresh = await pair(t, { secret: null, setup: false });
+  assert.match((await fresh.run('check_connection')).nextStep, /create the account/);
+  const open = await pair(t, { secret: null, setup: false, env: { AUTH_METHOD: 'external' } });
+  const check = await open.run('check_connection');
+  assert.equal(check.access, 'admin');
+  assert.match(check.warning, /without a sign-in/);
+  const none = await connect(t);
+  assert.match((await none.run('list_links')).error, /SLASH_LINKS_URL/);
+  const away = await connect(t, { SLASH_LINKS_URL: `http://127.0.0.1:${await freePort()}` });
+  assert.match((await away.run('check_connection')).error, /Could not reach/);
+});
+
+test('the access token is never sent on to another address', async t => {
+  const seen = [];
+  const listen = handler => new Promise(resolve => { const server = http.createServer(handler).listen(0, '127.0.0.1', () => { t.after(() => server.close()); resolve(`http://127.0.0.1:${server.address().port}`); }); });
+  const other = await listen((request, response) => { seen.push(request.headers); response.end('{}'); });
+  const proxy = await listen((request, response) => { response.writeHead(302, { location: `${other}/login?secret=1` }); response.end(); });
+  const { run } = await connect(t, { SLASH_LINKS_URL: proxy, SLASH_LINKS_TOKEN: token });
+  const { error } = await run('list_links');
+  assert.match(error, /its own sign-in/);
+  assert.ok(!error.includes('secret'));
+  assert.equal(seen.length, 0);
+});
+
+test('tools say whether they can overwrite something', async t => {
+  const { client } = await connect(t);
+  const { tools } = await client.listTools();
+  const names = check => tools.filter(check).map(tool => tool.name).sort();
+  assert.deepEqual(names(tool => tool.annotations.destructiveHint), ['delete_link', 'import_links', 'set_custom_css', 'update_link', 'update_settings']);
+  assert.deepEqual(names(tool => !tool.annotations.readOnlyHint && !tool.annotations.destructiveHint), ['add_link']);
+  assert.ok(!Object.keys(tools.find(tool => tool.name === 'update_settings').inputSchema.properties).some(key => /auth|oidc|login|discovery/i.test(key)));
+});
+
+test('a prepared installation never lets Docker pick a network range, and holds no secrets', () => {
+  const basic = prepareInstall({ address: 'https://links.example.net/', variables: { APP_NAME: 'A "$b"' } });
+  assert.match(basic.compose, /network_mode: bridge/);
+  assert.match(basic.compose, /BASE_URL: "https:\/\/links\.example\.net"/);
+  assert.match(basic.compose, /APP_NAME: "A \\"\$\$b\\""/);
+  assert.ok(!basic.compose.includes('API_TOKEN'));
+  const proxied = prepareInstall({ address: 'https://links.example.net', proxyNetwork: 'proxy_net', token: 'links', variables: { AUTH_METHOD: 'oidc', OIDC_ISSUER: 'https://id.example.net', OIDC_CLIENT_ID: 'x' } });
+  assert.match(proxied.compose, /external: true\n {4}name: "proxy_net"/);
+  assert.ok(!/ports:|network_mode/.test(proxied.compose));
+  assert.match(proxied.compose, /OIDC_CLIENT_SECRET: "\$\{OIDC_CLIENT_SECRET:\?/);
+  assert.match(proxied.compose, /API_TOKEN: "\$\{API_TOKEN:\?/);
+  assert.match(proxied.warnings.join(), /OIDC_ALLOWED_GROUPS/);
+  const open = prepareInstall({ address: 'https://links.example.net', variables: { AUTH_METHOD: 'external' } });
+  assert.match(open.compose, /"127\.0\.0\.1:8787:8787"/);
+  assert.equal(open.warnings.length, 1);
+});
+
+test('a prepared installation refuses values that the container would refuse', () => {
+  const prepare = (variables, address = 'https://links.example.net') => () => prepareInstall({ address, variables });
+  assert.throws(prepare({}, 'links.example.net'), /BASE_URL/);
+  assert.throws(prepare({ THEME: 'blue' }), /THEME/);
+  assert.throws(prepare({ SHORT_HOST: 'links.example.net' }), /different names/);
+  assert.throws(prepare({ AUTH_METHOD: 'oidc' }), /issuer/);
+  assert.throws(prepare({ OIDC_CLIENT_SECRET: 'x' }), /secret/);
+  assert.throws(prepare({ ADMIN_PASSWORD: 'x' }), /secret/);
+  assert.throws(prepare({ DISCOVERY: 'true' }), /Find apps/);
+  assert.throws(prepare({ 'X\n  privileged': 'true' }), /not a setting/);
+});

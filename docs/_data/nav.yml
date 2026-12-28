@@ -6,5 +6,6 @@
 - { title: Sign-in, url: /sign-in.html }
 - { title: Appearance, url: /appearance.html }
 - { title: Backup and import, url: /backup.html }
+- { title: MCP server, url: /mcp.html }
 - { title: API, url: /api.html }
 - { title: Troubleshooting, url: /troubleshooting.html }

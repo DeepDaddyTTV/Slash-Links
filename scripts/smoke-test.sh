@@ -25,4 +25,6 @@ docker rm -f "$name" >/dev/null
 run "$1"; wait_healthy
 expect "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: go' http://127.0.0.1:18787/photos)" "302 https://photos.example.net/" "opening the link after the container was replaced"
 expect "$(call -o /dev/null -w '%{http_code}' "$base/api/links")" 401 "reading the list without signing in"
+hello='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}'
+echo "$hello" | docker run -i --rm "$1" node mcp/main.mjs | grep -q '"name":"slash-links"' || { echo "The MCP server in the image does not answer"; exit 1; }
 echo "The image works."

@@ -9,6 +9,7 @@ Short names for everything on your network. Type `go/photos` in your browser and
 - **Sign-in built in.** Username and password, OAuth (OpenID Connect), or your own proxy.
 - **Yours to style.** Name, logo, colors, dark and light themes, custom CSS and JavaScript.
 - **Fully configurable.** Use the settings pages or container variables.
+- **Works with agents.** An MCP server lets an agent help you install it, change settings and manage links.
 - **Easy to move.** Import and export with a preview.
 
 ## Quick start
@@ -42,7 +43,7 @@ Use the `latest` or `stable` tag for the newest release, or `dev` to try work in
 
 ## Wiki
 
-The [wiki](https://deepdaddyttv.github.io/Slash-Links/) covers [installing](https://deepdaddyttv.github.io/Slash-Links/install.html), [every setting](https://deepdaddyttv.github.io/Slash-Links/settings.html), [OAuth](https://deepdaddyttv.github.io/Slash-Links/sign-in.html), [styling](https://deepdaddyttv.github.io/Slash-Links/appearance.html) and [troubleshooting](https://deepdaddyttv.github.io/Slash-Links/troubleshooting.html).
+The [wiki](https://deepdaddyttv.github.io/Slash-Links/) covers [installing](https://deepdaddyttv.github.io/Slash-Links/install.html), [every setting](https://deepdaddyttv.github.io/Slash-Links/settings.html), [OAuth](https://deepdaddyttv.github.io/Slash-Links/sign-in.html), [the MCP server](https://deepdaddyttv.github.io/Slash-Links/mcp.html), [styling](https://deepdaddyttv.github.io/Slash-Links/appearance.html) and [troubleshooting](https://deepdaddyttv.github.io/Slash-Links/troubleshooting.html).
 
 ## Development
 

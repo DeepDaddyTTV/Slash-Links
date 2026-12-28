@@ -45,6 +45,11 @@ export function loadConfig(env = process.env) {
   const password = readVariable(env, 'ADMIN_PASSWORD');
   if (Boolean(username) !== Boolean(password)) throw new ConfigError('Set ADMIN_USERNAME and ADMIN_PASSWORD together.');
 
+  const apiToken = readVariable(env, 'API_TOKEN');
+  if (apiToken && !/^[\x21-\x7e]{32,200}$/.test(apiToken)) throw new ConfigError('API_TOKEN must be 32 to 200 letters, numbers or symbols. Make one with: openssl rand -hex 32');
+  const apiTokenAccess = readVariable(env, 'API_TOKEN_ACCESS') ?? 'links';
+  if (!['links', 'admin'].includes(apiTokenAccess)) throw new ConfigError('API_TOKEN_ACCESS must be links or admin.');
+
   const allowHttp = readVariable(env, 'OIDC_ALLOW_HTTP') ?? 'false';
   if (!['true', 'false'].includes(allowHttp)) throw new ConfigError('OIDC_ALLOW_HTTP must be true or false.');
 
@@ -56,6 +61,8 @@ export function loadConfig(env = process.env) {
     dataDir: readVariable(env, 'DATA_DIR') ?? '/data',
     trustedProxies: addressList(readVariable(env, 'TRUSTED_PROXIES')),
     oidcAllowHttp: allowHttp === 'true',
-    admin: username ? { username, password } : null
+    admin: username ? { username, password } : null,
+    apiToken: apiToken ?? null,
+    apiTokenAccess
   });
 }

@@ -93,6 +93,14 @@ export class Auth {
     return null;
   }
 
+  // Only for the API. Browsers never add this header on their own, and it cannot open the pages.
+  identifyToken(request) {
+    const { apiToken, apiTokenAccess } = this.config;
+    const sent = (request.headers.authorization || '').match(/^Bearer ([\x21-\x7e]+)$/i)?.[1];
+    if (!apiToken || !sent || !crypto.timingSafeEqual(Buffer.from(digest(sent)), Buffer.from(digest(apiToken)))) return null;
+    return { name: '', admin: apiTokenAccess === 'admin', via: 'token' };
+  }
+
   #limit(address) {
     const now = this.now();
     for (const [key, entry] of this.#failures) if (entry.until <= now) this.#failures.delete(key);

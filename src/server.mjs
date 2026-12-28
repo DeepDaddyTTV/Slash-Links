@@ -6,7 +6,7 @@ import { readCookie } from './auth.mjs';
 import { UserError } from './errors.mjs';
 import { writeFile } from './files.mjs';
 import * as pages from './pages.mjs';
-import { ALIAS } from './settings.mjs';
+import { ALIAS, SETTINGS } from './settings.mjs';
 import { baseScheme, markSvg, palette, themeCss } from './theme.mjs';
 
 const { version: VERSION } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -21,6 +21,9 @@ const CUSTOM_POLICY = "default-src 'none'; script-src 'self'; style-src 'self' '
 const COMMON = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
 const LOGOS = { 'image/png': 'logo.png', 'image/svg+xml': 'logo.svg' };
 const KB = 1024;
+// Everything an access token may do besides links, and only with admin access. Accounts, sign-in and scripts stay with people.
+const TOKEN_ROUTES = new Set(['GET /api/export', 'POST /api/import', 'GET /api/settings', 'PUT /api/settings', 'GET /api/custom', 'PUT /api/custom']);
+export const TOKEN_PAGES = ['general', 'appearance'];
 
 function send(response, status, type, content, headers = {}) {
   response.writeHead(status, { ...COMMON, 'content-type': type, 'cache-control': 'no-store', 'content-length': Buffer.byteLength(content), ...headers });
@@ -182,10 +185,12 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     // Lets the iPhone and iPad app connect before anyone signs in.
     if (reading && url.pathname === '/api/app') {
       const { appName, shortHost, listRequiresLogin } = settings.values;
-      return json(response, 200, { app: 'slash-links', version: VERSION, name: appName, shortHost, listRequiresLogin });
+      const access = auth.identifyToken(request) ? { access: config.apiTokenAccess } : {};
+      return json(response, 200, { app: 'slash-links', version: VERSION, name: appName, shortHost, listRequiresLogin, ...access });
     }
 
-    const user = auth.identify(request);
+    const user = auth.identifyToken(request) ?? auth.identify(request);
+    const byToken = user?.via === 'token';
     const openList = reading && url.pathname === '/api/links' && !settings.values.listRequiresLogin && !auth.needsSetup;
     if (!user && !openList) throw new UserError(401, 'Sign in first.');
 
@@ -197,7 +202,8 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     if (alias && method === 'PUT') return json(response, 200, links.update(alias, await readJson(request)));
     if (alias && method === 'DELETE') { links.remove(alias); return json(response, 200, { deleted: alias }); }
 
-    if (!user.admin) throw new UserError(403, 'Only an admin can do that.');
+    if (!user.admin) throw new UserError(403, byToken ? 'This access token can only manage links. API_TOKEN_ACCESS sets what it may do.' : 'Only an admin can do that.');
+    if (byToken && !TOKEN_ROUTES.has(route)) throw new UserError(403, 'An access token cannot do that. Use the settings pages.');
     if (route === 'GET /api/export') return json(response, 200, links.export(), { 'content-disposition': 'attachment; filename="slash-links.json"' });
     if (route === 'POST /api/import') {
       const { data: file, mode } = await readJson(request, 5 * KB * KB);
@@ -205,7 +211,11 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     }
     if (route === 'GET /api/settings') return json(response, 200, settings.describe());
     if (route === 'PUT /api/settings') {
-      const changed = settings.update(await readJson(request, 100 * KB), next => {
+      const changes = await readJson(request, 100 * KB);
+      if (byToken && Object.keys(changes).some(key => Object.hasOwn(SETTINGS, key) && !TOKEN_PAGES.includes(SETTINGS[key].page))) {
+        throw new UserError(403, 'An access token cannot change the sign-in or Find apps. Use the settings pages.');
+      }
+      const changed = settings.update(changes, next => {
         if (next.dashboardAlias !== settings.values.dashboardAlias && links.has(next.dashboardAlias)) throw new UserError(409, 'A link already uses that dashboard shortcut.');
       });
       // New rules about who may sign in apply to people who are signed in already.
@@ -217,9 +227,12 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     if (route === 'POST /api/discovery') return json(response, 202, discovery.start());
     if (route === 'DELETE /api/discovery') return json(response, 200, discovery.stop());
     if (route === 'POST /api/discovery/test') return json(response, 200, await discovery.test(await readJson(request)));
+    if (route === 'GET /api/custom') return json(response, 200, { css: readText('custom.css'), js: readText('custom.js') });
     if (route === 'PUT /api/custom') {
       const { css, js } = await readJson(request, 1024 * KB);
       if (typeof css !== 'string' || typeof js !== 'string') throw new UserError(400, 'Send css and js as text.');
+      // A script runs with the rights of everyone who opens the page, so it would outlive the token.
+      if (byToken && js !== readText('custom.js')) throw new UserError(403, 'An access token cannot change the custom JavaScript. Use the settings pages.');
       for (const [name, content] of [['custom.css', css], ['custom.js', js]]) if (content !== readText(name)) save(name, content);
       return json(response, 200, { ok: true });
     }

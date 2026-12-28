@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Find apps on your network from the Add link menu, by IP address or by the names in Traefik, and add several at once. It is off until you turn it on.
+- An MCP server, so an agent can help install Slash-Links, change its settings and manage its links.
+- An optional access token for the API, set with `API_TOKEN`. It can only manage links unless you give it more.
 - An iPhone and iPad app can read the site name and short address before sign-in, so connecting only needs the server's address.
 - The page for a missing shortcut shows your logo and the app's fonts.
 
