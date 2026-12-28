@@ -24,3 +24,4 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build -t slash-links:test .
       - run: scripts/smoke-test.sh slash-links:test
+      - run: scripts/compose-test.sh slash-links:test

@@ -28,3 +28,12 @@ test('wiki links lead to pages that exist', () => {
     if (page !== 'index.md') assert.ok(nav.includes(`/${page.replace('.md', '.html')}`), `${page} is not in the menu`);
   }
 });
+
+test('the setup we hand out never lets Docker pick a network range', () => {
+  const read = name => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  for (const name of ['compose.yaml', 'README.md', 'docs/install.md']) {
+    const text = read(name);
+    assert.equal(text.match(/^ {4}image: /gm).length, text.match(/^ {4}network_mode: bridge/gm)?.length, name);
+  }
+  assert.match(read('docs/network.md'), /networks:\n {2}proxy:\n {4}external: true/);
+});
