@@ -2,6 +2,7 @@
   "name": "slash-links",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Self-hosted short links such as go/photos for your own network.",
   "engines": {

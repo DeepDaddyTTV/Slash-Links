@@ -48,4 +48,6 @@ npm test
 BASE_URL=http://localhost:8787 DATA_DIR=./data npm start
 ```
 
-The IBM Plex fonts in `web/fonts` use the [SIL Open Font License](web/fonts/LICENSE.txt).
+## License
+
+Slash-Links uses the [MIT License](LICENSE). The IBM Plex fonts in `web/fonts` use the [SIL Open Font License](web/fonts/LICENSE.txt).
