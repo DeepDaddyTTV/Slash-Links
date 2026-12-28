@@ -6,6 +6,10 @@ RUN npm ci --omit=dev --ignore-scripts
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
+LABEL org.opencontainers.image.title="Slash-Links" \
+      org.opencontainers.image.description="Self-hosted short links such as go/photos for your own network." \
+      org.opencontainers.image.source="https://github.com/DeepDaddyTTV/Slash-Links" \
+      org.opencontainers.image.licenses="MIT"
 COPY --from=packages /app/node_modules ./node_modules
 COPY package.json LICENSE ./
 COPY src ./src
