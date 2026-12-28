@@ -1,0 +1,17 @@
+{
+  "name": "slash-links",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-hosted short links such as go/photos for your own network.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "openid-client": "^6.9.1"
+  }
+}
