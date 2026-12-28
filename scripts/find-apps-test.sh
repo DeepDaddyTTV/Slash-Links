@@ -6,7 +6,7 @@ clean() { docker rm -f "$name" "$name-app" "$name-traefik" >/dev/null 2>&1 || tr
 trap clean EXIT
 clean
 docker network create --subnet 10.254.77.0/24 "$name" >/dev/null
-page='require("http").createServer((q, s) => { s.setHeader("content-type", "text/html"); s.end("<title>Sample books</title>"); }).listen(8080)'
+page='require("http").createServer((q, s) => { s.setHeader("content-type", "text/html"); s.end("<title>Sample books</title>"); }).listen(8096)'
 routes='require("http").createServer((q, s) => s.end(q.url.startsWith("/api/http/routers") ? JSON.stringify([{ rule: "Host(`files.example.net`)", service: "files", provider: "file", tls: {} }]) : "[]")).listen(8181)'
 docker run -d --name "$name-app" --network "$name" --ip 10.254.77.20 "$1" node -e "$page" >/dev/null
 docker run -d --name "$name-traefik" --network "$name" --ip 10.254.77.21 "$1" node -e "$routes" >/dev/null
@@ -18,7 +18,7 @@ started=$(date +%s)
 call -X POST >/dev/null
 for _ in $(seq 120); do state=$(call); case "$state" in *'"running":false'*) break;; esac; sleep 1; done
 echo "The search took $(($(date +%s) - started)) seconds."
-for part in '"running":false' '"checked":253' 'http://10.254.77.20:8080' '"name":"Sample books"' 'https://files.example.net' '"problems":[]'; do
+for part in '"running":false' '"checked":253' 'http://10.254.77.20:8096' '"name":"Sample books"' 'https://files.example.net' '"problems":[]'; do
   case "$state" in *"$part"*) ;; *) echo "Missing $part in: $state"; docker logs "$name"; exit 1;; esac
 done
 echo "Finding apps works."

@@ -23,6 +23,8 @@ Slash-Links tries each address you list on the usual app ports, and reads the ti
 - For Tailscale, enter each device's address, such as `100.101.102.103`. Its whole range is too large to search. The machine that runs the container must pass its traffic on to Tailscale.
 - To check other ports, list up to 50.
 
+It first tries ports 80, 443 and 8080 at each address in a range, a few at a time, so the search does not slow down your network. Addresses that react are then checked on all ports. A range of 254 addresses takes a minute or two. If a device is missed, enter its address by itself, such as `10.0.0.0/24, 10.0.0.7`, and it is always checked on every port.
+
 It only opens the front page of each app and never signs in. Some security tools report this as a port scan.
 
 ## Read names from Traefik
@@ -55,5 +57,6 @@ Set `AUTH_METHOD` there too, so nobody can change it on the settings page.
 ## If nothing is found
 
 - **The container's network covers your home network.** Docker may have given them the same addresses. Use the network line from [Install](install.html#why-the-network-line-is-there), or give the network a range of its own.
+- **The device ignores the ports that are tried first.** Enter its address by itself as well.
 - **The app uses another port.** Add it under Ports to check.
 - **The app only answers to its name.** Connect Traefik, or add the link yourself.

@@ -6,8 +6,11 @@ import os from 'node:os';
 import { UserError } from './errors.mjs';
 import { ALIAS, DEFAULT_PORTS, addressRanges, portList, toNumber } from './settings.mjs';
 
-const AT_ONCE = 100;
-const CONNECT_WAIT = 1000;
+// Docker Desktop passes every connection through one process. Many at once slow down all other containers.
+const AT_ONCE = 16;
+const CONNECT_WAIT = 1500;
+// A range is first checked on these ports, and only addresses that react get the full list.
+const FIRST_PORTS = [80, 443, 8080];
 const ANSWER_WAIT = 4000;
 const PAGE_LIMIT = 64 * 1024;
 const API_LIMIT = 5 * 1024 * 1024;
@@ -137,19 +140,33 @@ export class Discovery {
     }
     const ports = portList(values.discoveryPorts);
     const list = ports.length ? ports : DEFAULT_PORTS;
-    const waiting = addresses.map(() => list.length);
-    const total = addresses.length * list.length;
+    const chosen = list.filter(port => FIRST_PORTS.includes(port));
+    const first = chosen.length ? chosen : list.slice(0, FIRST_PORTS.length);
+    const rest = list.filter(port => !first.includes(port));
+    // Addresses that were entered one by one always get the full list.
+    const single = new Set(addressRanges(values.discoveryRanges).filter(range => range.size === 1).map(range => toAddress(range.first)));
+    const work = [];
+    for (const address of addresses) {
+      const state = { left: first.length, alive: single.has(address), full: false };
+      for (const port of first) work.push({ address, port, state });
+    }
     let next = 0;
     const worker = async () => {
-      while (next < total && !signal.aborted) {
-        const at = next++;
-        const index = Math.floor(at / list.length);
-        const found = await this.#probe(addresses[index], list[at % list.length], list, signal);
+      while (next < work.length && !signal.aborted) {
+        const { address, port, state } = work[next++];
+        const { alive, found } = await this.#probe(address, port, list, signal);
+        state.alive ||= alive;
         if (found) this.#add(job, found);
-        if (--waiting[index] === 0) job.checked++;
+        if (--state.left) continue;
+        if (state.alive && !state.full && rest.length) {
+          state.full = true;
+          state.left = rest.length;
+          for (const other of rest) work.push({ address, port: other, state });
+        } else job.checked++;
       }
     };
-    await Promise.all(Array.from({ length: Math.min(AT_ONCE, total) }, worker));
+    // The last worker to finish an address may add more work, so idle workers start again until none is left.
+    while (next < work.length && !signal.aborted) await Promise.all(Array.from({ length: Math.min(AT_ONCE, work.length - next) }, worker));
   }
 
   #add(job, { address, name }) {
@@ -162,22 +179,24 @@ export class Discovery {
 
   async #probe(host, port, ports, signal) {
     for (const scheme of HTTPS_FIRST.has(port) ? ['https', 'http'] : ['http', 'https']) {
-      if (signal.aborted) return null;
+      if (signal.aborted) return { alive: false };
       const base = new URL(`${scheme}://${host}:${port}/`);
-      const { connected, answer } = await this.#visit(base, ports, signal);
-      if (!connected) return null;
-      if (answer === 'moved') return null;
+      const { connected, refused, answer } = await this.#visit(base, ports, signal);
+      if (!connected) return { alive: refused };
+      if (answer === 'moved') return { alive: true };
       // Some servers answer 400 when they expect https, so that one is worth another try.
-      if (answer && answer.status !== 400) return answer.status < 400 || [401, 403].includes(answer.status) ? { address: base.origin, name: answer.name } : null;
+      if (answer && (answer.status < 400 || [401, 403].includes(answer.status))) return { alive: true, found: { address: base.origin, name: answer.name } };
+      if (answer && answer.status !== 400) return { alive: true };
     }
-    return null;
+    // Docker Desktop can accept a connection to an address where nothing exists, so silence proves nothing.
+    return { alive: false };
   }
 
   async #visit(base, ports, signal) {
     let url = base;
     for (let step = 0; step < 4; step++) {
-      const { connected, status, headers, text } = await this.#get(url, { limit: PAGE_LIMIT, signal, cut: true, probe: true });
-      if (!status) return { connected: connected || step > 0, answer: null };
+      const { connected, status, headers, text, error } = await this.#get(url, { limit: PAGE_LIMIT, signal, cut: true, probe: true });
+      if (!status) return { connected: connected || step > 0, refused: error?.code === 'ECONNREFUSED', answer: null };
       const location = status >= 300 && status < 400 && headers.location;
       if (!location) return { connected, answer: { status, name: /html/i.test(headers['content-type'] ?? '') ? pageName(text) : '' } };
       let next;

@@ -91,6 +91,33 @@ test('a slow or endless page does not hold up the search', async t => {
   assert.deepEqual((await search(app)).apps.map(item => item.name), ['Endless']);
 });
 
+test('checks every port only where something reacts, and at addresses entered one by one', async t => {
+  const closed = http.createServer();
+  await new Promise(resolve => closed.listen(0, '127.0.0.1', resolve));
+  const { port: unused } = closed.address();
+  await new Promise(resolve => closed.close(resolve));
+  const net = await network(t, { '10.9.0.1:8096': titled('Films'), '10.9.0.2:80': titled('Router'), '10.9.0.2:9000': titled('Panel'), '10.9.0.3:9000': titled('Hidden'), '10.9.1.1:9000': titled('Listed') });
+  // 10.9.0.1 refuses port 80, as a computer without a web server does. 10.9.0.3 never reacts there.
+  const reach = (host, port) => host === '10.9.0.1' && port !== 8096 ? { host: '127.0.0.1', port: unused } : net.options.reach(host, port);
+  const app = await start(t, { env: { DISCOVERY: 'true', DISCOVERY_RANGES: '10.9.0.0/29, 10.9.1.1' }, network: { ...net.options, reach } });
+  const state = await search(app);
+  assert.deepEqual(state.apps.map(item => item.name).sort(), ['Films', 'Listed', 'Panel', 'Router']);
+  assert.deepEqual([state.checked, state.total], [7, 7]);
+  assert.deepEqual([...net.tried].filter(place => place.startsWith('10.9.0.3:')).sort(), ['10.9.0.3:443', '10.9.0.3:80', '10.9.0.3:8080']);
+});
+
+test('never opens many connections at once', async t => {
+  let open = 0;
+  let most = 0;
+  const slow = http.createServer((request, response) => setTimeout(() => response.writeHead(404).end(), 20));
+  slow.on('connection', socket => { most = Math.max(most, ++open); socket.on('close', () => open--); });
+  await new Promise(resolve => slow.listen(0, '127.0.0.1', resolve));
+  t.after(() => { slow.close(); slow.closeAllConnections(); });
+  const app = await start(t, { env: { DISCOVERY: 'true', DISCOVERY_RANGES: '10.9.0.0/26', DISCOVERY_PORTS: '80, 8080, 9000, 9001' }, network: { reach: () => ({ host: '127.0.0.1', port: slow.address().port }) } });
+  assert.equal((await search(app)).checked, 62);
+  assert.ok(most > 4 && most <= 20, `${most} connections were open at once`);
+});
+
 test('a search can be stopped, and only one runs at a time', async t => {
   const net = await network(t, { '10.9.0.1:80': () => {} });
   const app = await start(t, { env: RANGE, network: net.options });
