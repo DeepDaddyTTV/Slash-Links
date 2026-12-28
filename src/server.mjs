@@ -9,6 +9,7 @@ import * as pages from './pages.mjs';
 import { ALIAS } from './settings.mjs';
 import { baseScheme, markSvg, palette, themeCss } from './theme.mjs';
 
+const { version: VERSION } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
 const ASSETS = new Map(['app.css', 'common.js', 'links.js', 'settings.js', 'sign.js', 'icon-192.png', 'icon-512.png',
@@ -177,6 +178,12 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     if (route === 'POST /api/setup') return json(response, 201, { ok: true }, { 'set-cookie': await auth.setUp(await readJson(request)) });
     if (route === 'POST /api/login') return json(response, 200, { ok: true }, { 'set-cookie': await auth.signIn(request, await readJson(request)) });
     if (route === 'POST /api/logout') return json(response, 200, { ok: true }, { 'set-cookie': auth.signOut(request) });
+
+    // Lets the iPhone and iPad app connect before anyone signs in.
+    if (reading && url.pathname === '/api/app') {
+      const { appName, shortHost, listRequiresLogin } = settings.values;
+      return json(response, 200, { app: 'slash-links', version: VERSION, name: appName, shortHost, listRequiresLogin });
+    }
 
     const user = auth.identify(request);
     const openList = reading && url.pathname === '/api/links' && !settings.values.listRequiresLogin && !auth.needsSetup;

@@ -16,6 +16,8 @@ The pages use a small JSON API on the manager address. It uses the same sign-in 
 | `POST /api/discovery` | Starts a search for apps, or joins the one that is running. Admins only. |
 | `GET /api/discovery` | Shows the progress and results of the last search. Admins only. |
 | `DELETE /api/discovery` | Stops the search and keeps what it found. Admins only. |
+| `GET /api/app` | Gives the site name, version and short address, and whether the list needs a sign-in. No sign-in needed. |
+| `GET /open/ALIAS` | Opens a shortcut through the manager address, for devices that do not know the short address. |
 | `GET /healthz` | Answers 200 when the links can be read, and 503 when they cannot. No sign-in needed. |
 
 Errors come back as `{"error": "..."}` with a matching status code.

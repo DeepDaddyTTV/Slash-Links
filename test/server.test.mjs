@@ -170,3 +170,14 @@ test('exports links and imports them with a preview', async t => {
   assert.equal((await run('preview', exported.body)).body.unchanged, 3);
   assert.equal((await run('skip', { nothing: true })).status, 400);
 });
+
+test('an app can read the short address without signing in, and open shortcuts through the manager address', async t => {
+  const app = await start(t, { env: { SHORT_HOST: 'at', APP_NAME: 'Home' } });
+  await app.send('POST', '/api/links', { body: link('photos') });
+  const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const answer = await app.send('GET', '/api/app', { cookie: '' });
+  assert.equal(answer.status, 200);
+  assert.deepEqual(answer.body, { app: 'slash-links', version, name: 'Home', shortHost: 'at', listRequiresLogin: true });
+  assert.equal((await app.send('GET', '/api/links', { cookie: '' })).status, 401);
+  assert.equal((await app.send('GET', '/open/photos', { cookie: '' })).headers.location, 'https://photos.example.net/a?b=C#d');
+});
