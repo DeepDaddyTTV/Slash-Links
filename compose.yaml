@@ -1,0 +1,15 @@
+services:
+  slash-links:
+    image: ghcr.io/deepdaddyttv/slash-links:latest
+    container_name: slash-links
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      BASE_URL: https://links.example.net # The address where you will open the link manager.
+      SHORT_HOST: go                      # The word before the slash.
+    volumes:
+      - slash-links:/data
+
+volumes:
+  slash-links:
