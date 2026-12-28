@@ -215,7 +215,8 @@ const PRESETS = {
   dark: { Green: '#5CCBA1', Blue: '#8FB0FF', Plum: '#EFA0D3', Amber: '#FFB454', Slate: '#B4C4D0' }
 };
 export const settingsSections = Object.keys(SECTIONS);
-const sectionTitle = name => name === 'discovery' ? 'Find apps' : name[0].toUpperCase() + name.slice(1);
+const TITLES = { login: 'Sign-in', discovery: 'Find apps' };
+const sectionTitle = name => TITLES[name] ?? name[0].toUpperCase() + name.slice(1);
 
 export function settingsPage(context) {
   const { values, scheme, user, section } = context;

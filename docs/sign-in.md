@@ -6,7 +6,7 @@ title: Sign-in
 
 ## Username and password
 
-This is the default. The account is created on the first visit, and you can change it under Settings, Login. After 10 wrong passwords from one address, that address has to wait 15 minutes.
+This is the default. The account is created on the first visit, and you can change it under Settings, Sign-in. After 10 wrong passwords from one address, that address has to wait 15 minutes.
 
 **Forgot the password?** Stop the container, delete `account.json` from the data folder and start it again. The next visit asks for a new account. Your links and settings stay.
 
@@ -16,7 +16,7 @@ Slash-Links works with providers that support OpenID Connect, such as Authentik,
 
 1. Create an application at your provider. Choose a confidential client with the authorization code flow.
 2. Enter this redirect address there, with your own manager address: `https://links.example.net/auth/callback`
-3. In Slash-Links, open Settings, Login and choose "Username and password, plus OAuth".
+3. In Slash-Links, open Settings, Sign-in and choose "Username and password, plus OAuth".
 4. Fill in the issuer address, client ID and client secret.
 
 | Provider | Issuer address looks like |
