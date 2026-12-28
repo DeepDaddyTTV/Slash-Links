@@ -18,8 +18,8 @@ To keep a value out of your Compose file, add `_FILE` to any name and point it a
 | `TRUSTED_PROXIES` | Addresses or networks of your proxies, separated by commas. Container only. | Empty |
 | `ADMIN_USERNAME` | Username of the account. Set it together with the password. Container only. | Empty |
 | `ADMIN_PASSWORD` | Password of the account. Container only. | Empty |
-| `API_TOKEN` | Access token for the API and the [MCP server](mcp.html), at least 32 characters. Container only. | Empty |
-| `API_TOKEN_ACCESS` | `links` lets the token manage links. `admin` adds settings, import and export. Container only. | `links` |
+| `API_KEY` | API key for the API and the [MCP server](mcp.html), at least 32 characters. Container only. | Empty |
+| `API_KEY_ACCESS` | `links` lets the key manage links. `admin` adds settings, import and export. Container only. | `links` |
 | `OIDC_ALLOW_HTTP` | `true` allows an OAuth provider without HTTPS. Container only. | `false` |
 
 ## General

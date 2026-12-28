@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import { parseEnv } from 'node:util';
 import { loadConfig, readVariable } from '../src/config.mjs';
 import { ConfigError } from '../src/errors.mjs';
 
@@ -6,14 +8,21 @@ const WAIT = 30_000;
 // Talks to a running Slash-Links through the same API as its pages.
 export class Client {
   constructor(env = process.env) {
-    const url = readVariable(env, 'SLASH_LINKS_URL');
-    this.token = readVariable(env, 'SLASH_LINKS_TOKEN');
+    const file = env.SLASH_LINKS_ENV_FILE?.trim();
+    let saved = {};
+    if (file) {
+      try { saved = parseEnv(fs.readFileSync(file, 'utf8')); }
+      catch { throw new ConfigError('SLASH_LINKS_ENV_FILE could not be read.'); }
+    }
+    const url = readVariable(env, 'SLASH_LINKS_URL') ?? readVariable(saved, 'SLASH_LINKS_URL');
+    // API_KEY only counts in the chosen file. Among the variables of this program it could belong to something else.
+    this.key = readVariable(env, 'SLASH_LINKS_API_KEY') ?? readVariable(saved, 'SLASH_LINKS_API_KEY') ?? readVariable(saved, 'API_KEY');
     try { this.origin = url && loadConfig({ BASE_URL: url }).origin; }
     catch (error) { throw new ConfigError(error.message.replace('BASE_URL', 'SLASH_LINKS_URL')); }
   }
 
   async fetch(url, options = {}) {
-    // A redirect is never followed, so the token cannot end up at another address.
+    // A redirect is never followed, so the key cannot end up at another address.
     try { return await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(WAIT), ...options }); }
     catch (error) {
       const reason = error.name === 'TimeoutError' ? 'it did not answer in time' : error.cause?.code ?? error.message;
@@ -27,7 +36,7 @@ export class Client {
       method,
       headers: {
         accept: 'application/json', origin: this.origin,
-        ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
+        ...(this.key ? { authorization: `Bearer ${this.key}` } : {}),
         ...(body === undefined ? {} : { 'content-type': type })
       },
       ...(body === undefined ? {} : { body: type === 'application/json' ? JSON.stringify(body) : body })
@@ -42,9 +51,9 @@ export class Client {
       throw failure(`${this.origin} answered with status ${response.status}, but not as Slash-Links.${target} Check SLASH_LINKS_URL, and whether a proxy in front of it asks for its own sign-in.`);
     }
     if (response.status === 401) {
-      throw failure(this.token
-        ? 'Slash-Links did not accept the access token. Check that SLASH_LINKS_TOKEN matches API_TOKEN on the container, and that this version of Slash-Links has access tokens.'
-        : 'This Slash-Links needs a sign-in. The person who runs it can set API_TOKEN on the container, and SLASH_LINKS_TOKEN to the same value for this MCP server.');
+      throw failure(this.key
+        ? 'Slash-Links did not accept the API key. Check that SLASH_LINKS_API_KEY matches API_KEY on the container, and that this version of Slash-Links has API keys.'
+        : 'This Slash-Links needs a sign-in. The person who runs it can set API_KEY on the container, and SLASH_LINKS_API_KEY to the same value for this MCP server.');
     }
     throw failure(data.error);
   }

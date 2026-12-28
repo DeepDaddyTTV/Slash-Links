@@ -16,9 +16,35 @@ You can ask it to:
 
 It runs on your own computer and talks only to your Slash-Links. You need [Node.js](https://nodejs.org) 24 or newer with Git, or Docker.
 
+## Make an API key
+
+An agent does not get your password. It uses an API key that you put in an env file. A copy [without a sign-in](#copies-without-a-sign-in) does not need one.
+
+**On the server**, open the folder with your `compose.yaml` and make a key:
+
+```sh
+echo "API_KEY=$(openssl rand -hex 32)" >> .env
+chmod 600 .env
+```
+
+Add one line to the service in `compose.yaml`, next to `image`, and run `docker compose up -d`:
+
+```yaml
+    env_file: .env
+```
+
+**On the computer with your agent**, make a file such as `slash-links.env` with your manager address and the same key:
+
+```sh
+SLASH_LINKS_URL=https://links.example.net
+SLASH_LINKS_API_KEY=the key from the server
+```
+
+Keep both files out of Git and out of chats. If a folder is in Git, add the file to `.gitignore` first.
+
 ## Add it to your app
 
-Most apps have a settings file with a list of MCP servers. Add this one:
+Most apps have a settings file with a list of MCP servers. Add this one, with the full path of your env file:
 
 ```json
 {
@@ -26,10 +52,7 @@ Most apps have a settings file with a list of MCP servers. Add this one:
     "slash-links": {
       "command": "npx",
       "args": ["-y", "github:DeepDaddyTTV/Slash-Links"],
-      "env": {
-        "SLASH_LINKS_URL": "https://links.example.net",
-        "SLASH_LINKS_TOKEN": "your access token"
-      }
+      "env": { "SLASH_LINKS_ENV_FILE": "/home/you/slash-links.env" }
     }
   }
 }
@@ -42,11 +65,7 @@ With Docker instead of Node.js:
   "mcpServers": {
     "slash-links": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "-e", "SLASH_LINKS_URL", "-e", "SLASH_LINKS_TOKEN", "ghcr.io/deepdaddyttv/slash-links:latest", "node", "mcp/main.mjs"],
-      "env": {
-        "SLASH_LINKS_URL": "https://links.example.net",
-        "SLASH_LINKS_TOKEN": "your access token"
-      }
+      "args": ["run", "-i", "--rm", "--env-file", "/home/you/slash-links.env", "ghcr.io/deepdaddyttv/slash-links:latest", "node", "mcp/main.mjs"]
     }
   }
 }
@@ -54,34 +73,24 @@ With Docker instead of Node.js:
 
 | Variable | What it sets |
 |---|---|
+| `SLASH_LINKS_ENV_FILE` | Path of the env file that holds the two below. |
 | `SLASH_LINKS_URL` | Your manager address, the same as `BASE_URL`. Leave it out if you have not installed Slash-Links yet. |
-| `SLASH_LINKS_TOKEN` | The access token. Leave it out if your copy has no sign-in. `SLASH_LINKS_TOKEN_FILE` reads it from a file. |
+| `SLASH_LINKS_API_KEY` | The API key. In the env file, the name `API_KEY` works too. |
 
-## Give it access
+If the agent runs on the server itself, it can use the `.env` file from above. Add `SLASH_LINKS_URL` to it.
 
-An agent does not get your password. It uses an access token that you make on the server:
+## Choose what it may do
 
-```sh
-echo "API_TOKEN=$(openssl rand -hex 32)" >> .env
-```
+`API_KEY_ACCESS` in the `.env` file on the server sets what the key may do. Without it, the key only manages links.
 
-Then add two lines under `environment` in your `compose.yaml` and run `docker compose up -d`:
-
-```yaml
-      API_TOKEN: "${API_TOKEN:?Set API_TOKEN in the .env file}"
-      API_TOKEN_ACCESS: links
-```
-
-Copy the token from `.env` into the settings of your app. Do not paste it into a chat.
-
-| `API_TOKEN_ACCESS` | What the agent may do |
+| `API_KEY_ACCESS` | What the agent may do |
 |---|---|
 | `links` | See, add, change and delete links |
 | `admin` | Also import, export, and change the general settings, appearance, logo, custom CSS and custom JavaScript |
 
-Custom JavaScript runs for everyone who opens the list, with their sign-in. A script could do anything that you can do there, so treat an `admin` token like your password and read a script before you agree to it.
+Custom JavaScript runs for everyone who opens the list, with their sign-in. A script could do anything that you can do there, so treat an `admin` key like your password and read a script before you agree to it.
 
-To take the access away, remove `API_TOKEN` or change it, and start the container again. Use an `https` address outside your own network, because the token is sent with every request.
+To take the access away, remove `API_KEY` or change it, and start the container again. Use an `https` address outside your own network, because the key is sent with every request.
 
 ## What it cannot do
 
@@ -95,9 +104,9 @@ It also does not start containers. It writes the Compose file, and you or your a
 
 ## Copies without a sign-in
 
-With `AUTH_METHOD: external`, or `AUTH_REQUIRED: disabled_for_local` on your home network, Slash-Links gives everyone who reaches it full access. The MCP server then works without a token and can do everything in the `admin` row. If your proxy asks for its own sign-in, the MCP server cannot get past it.
+With `AUTH_METHOD: external`, or `AUTH_REQUIRED: disabled_for_local` on your home network, Slash-Links gives everyone who reaches it full access. The MCP server then works without a key and can do everything in the `admin` row. If your proxy asks for its own sign-in, the MCP server cannot get past it.
 
-You can still set `API_TOKEN` with `API_TOKEN_ACCESS: links` on such a copy, which limits this MCP server. It does not limit other programs that can reach Slash-Links.
+You can still set `API_KEY` with `API_KEY_ACCESS: links` on such a copy, which limits this MCP server. It does not limit other programs that can reach Slash-Links.
 
 ## Keep control
 

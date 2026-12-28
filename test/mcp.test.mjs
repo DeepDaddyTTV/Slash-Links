@@ -11,7 +11,7 @@ import { prepareInstall } from '../mcp/install.mjs';
 import { loadConfig } from '../src/config.mjs';
 import { link, start, temporary } from './helpers.mjs';
 
-const token = 'a1'.repeat(32);
+const key = 'a1'.repeat(32);
 const bearer = value => ({ cookie: '', headers: { authorization: `Bearer ${value}` } });
 const freePort = () => new Promise(resolve => {
   const server = net.createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); });
@@ -28,44 +28,44 @@ async function connect(t, env = {}) {
   };
   return { client, run };
 }
-async function pair(t, { env = {}, secret = token, ...options } = {}) {
+async function pair(t, { env = {}, secret = key, ...options } = {}) {
   const port = await freePort();
   const address = `http://127.0.0.1:${port}`;
   const app = await start(t, { port, env: { BASE_URL: address, SHORT_HOST: 'short.invalid', ...env }, ...options });
-  return { app, address, ...await connect(t, { SLASH_LINKS_URL: address, ...(secret ? { SLASH_LINKS_TOKEN: secret } : {}) }) };
+  return { app, address, ...await connect(t, { SLASH_LINKS_URL: address, ...(secret ? { SLASH_LINKS_API_KEY: secret } : {}) }) };
 }
 
-test('the access token must be long, and its access must be known', () => {
-  assert.throws(() => loadConfig({ BASE_URL: 'http://a.test', API_TOKEN: 'short' }), /API_TOKEN must be/);
-  assert.throws(() => loadConfig({ BASE_URL: 'http://a.test', API_TOKEN: token, API_TOKEN_ACCESS: 'all' }), /API_TOKEN_ACCESS/);
-  assert.equal(loadConfig({ BASE_URL: 'http://a.test', API_TOKEN: token }).apiTokenAccess, 'links');
+test('the API key must be long, and its access must be known', () => {
+  assert.throws(() => loadConfig({ BASE_URL: 'http://a.test', API_KEY: 'short' }), /API_KEY must be/);
+  assert.throws(() => loadConfig({ BASE_URL: 'http://a.test', API_KEY: key, API_KEY_ACCESS: 'all' }), /API_KEY_ACCESS/);
+  assert.equal(loadConfig({ BASE_URL: 'http://a.test', API_KEY: key }).apiKeyAccess, 'links');
 });
 
-test('without API_TOKEN no token is accepted', async t => {
+test('without API_KEY no key is accepted', async t => {
   const app = await start(t);
-  for (const value of [token, 'null', 'undefined']) assert.equal((await app.send('GET', '/api/links', bearer(value))).status, 401);
+  for (const value of [key, 'null', 'undefined']) assert.equal((await app.send('GET', '/api/links', bearer(value))).status, 401);
 });
 
-test('a links token manages links and nothing else', async t => {
-  const app = await start(t, { env: { API_TOKEN: token } });
-  const send = (method, url, body) => app.send(method, url, { ...bearer(token), body });
+test('a links key manages links and nothing else', async t => {
+  const app = await start(t, { env: { API_KEY: key } });
+  const send = (method, url, body) => app.send(method, url, { ...bearer(key), body });
   assert.equal((await send('POST', '/api/links', link('photos'))).status, 201);
   assert.equal((await send('GET', '/api/links')).body.links.length, 2);
   assert.equal((await send('GET', '/api/app')).body.access, 'links');
   for (const [method, url, body] of [['GET', '/api/export'], ['POST', '/api/import', {}], ['GET', '/api/settings'], ['PUT', '/api/settings', { appName: 'X' }], ['GET', '/api/custom'], ['PUT', '/api/custom', { css: '', js: '' }], ['PUT', '/api/logo', '<svg/>'], ['DELETE', '/api/logo'], ['PUT', '/api/account', {}]]) {
     assert.equal((await send(method, url, body)).status, 403, `${method} ${url}`);
   }
-  assert.equal((await app.send('GET', '/api/links', bearer(`${token}x`))).status, 401);
-  assert.equal((await app.send('GET', '/api/app', bearer(`${token}x`))).body.access, undefined);
-  assert.equal((await app.send('POST', '/api/links', { ...bearer(token), body: link('two'), headers: { ...bearer(token).headers, origin: 'https://evil.example' } })).status, 403);
-  assert.equal((await app.get('/', bearer(token))).status, 302, 'the pages still need a sign-in');
-  assert.equal((await app.get('/settings/general', bearer(token))).status, 302);
+  assert.equal((await app.send('GET', '/api/links', bearer(`${key}x`))).status, 401);
+  assert.equal((await app.send('GET', '/api/app', bearer(`${key}x`))).body.access, undefined);
+  assert.equal((await app.send('POST', '/api/links', { ...bearer(key), body: link('two'), headers: { ...bearer(key).headers, origin: 'https://evil.example' } })).status, 403);
+  assert.equal((await app.get('/', bearer(key))).status, 302, 'the pages still need a sign-in');
+  assert.equal((await app.get('/settings/general', bearer(key))).status, 302);
 });
 
-test('an admin token cannot touch the sign-in, the account or Find apps', async t => {
-  const app = await start(t, { env: { API_TOKEN: token, API_TOKEN_ACCESS: 'admin' } });
+test('an admin key cannot touch the sign-in, the account or Find apps', async t => {
+  const app = await start(t, { env: { API_KEY: key, API_KEY_ACCESS: 'admin' } });
   await app.send('PUT', '/api/custom', { body: { css: 'a{}', js: 'let a' } });
-  const send = (method, url, body) => app.send(method, url, { ...bearer(token), body });
+  const send = (method, url, body) => app.send(method, url, { ...bearer(key), body });
   for (const changes of [{ authMethod: 'external' }, { authRequired: 'disabled_for_local' }, { listRequiresLogin: false }, { redirectsRequireLogin: false }, { oidcAdminGroup: 'x' }, { discovery: true }, { appName: 'X', authMethod: 'external' }]) {
     assert.equal((await send('PUT', '/api/settings', changes)).status, 403, JSON.stringify(changes));
   }
@@ -79,7 +79,7 @@ test('an admin token cannot touch the sign-in, the account or Find apps', async 
 });
 
 test('the MCP server manages links', async t => {
-  const { app, run } = await pair(t, { env: { API_TOKEN: token } });
+  const { app, run } = await pair(t, { env: { API_KEY: key } });
   assert.deepEqual(await run('add_link', link('photos')), link('photos'));
   assert.match((await run('add_link', link('photos'))).error, /already exists/);
   assert.equal((await run('list_links', { search: 'pho' })).links.length, 1);
@@ -96,8 +96,8 @@ test('the MCP server manages links', async t => {
   assert.equal(check.shortAddressWorks, false);
 });
 
-test('the MCP server changes settings, CSS and many links with an admin token', async t => {
-  const { app, run } = await pair(t, { env: { API_TOKEN: token, API_TOKEN_ACCESS: 'admin', TAGLINE: 'Fixed' } });
+test('the MCP server changes settings, CSS and many links with an admin key', async t => {
+  const { app, run } = await pair(t, { env: { API_KEY: key, API_KEY_ACCESS: 'admin', TAGLINE: 'Fixed' } });
   assert.deepEqual(await run('update_settings', { appName: 'Home', darkAccent: '#ff0000' }), { changed: ['appName', 'darkAccent'], before: { appName: 'Slash-Links', darkAccent: '' } });
   assert.match((await run('update_settings', { tagline: 'New' })).error, /TAGLINE/);
   assert.match((await run('update_settings', { authMethod: 'external' })).error, /authMethod/);
@@ -115,7 +115,7 @@ test('the MCP server changes settings, CSS and many links with an admin token', 
 });
 
 test('the MCP server changes the logo from text or a file, and restores it', async t => {
-  const { app, run } = await pair(t, { env: { API_TOKEN: token, API_TOKEN_ACCESS: 'admin' } });
+  const { app, run } = await pair(t, { env: { API_KEY: key, API_KEY_ACCESS: 'admin' } });
   const folder = temporary(t);
   const file = (name, content) => { fs.writeFileSync(path.join(folder, name), content); return path.join(folder, name); };
   const png = fs.readFileSync(new URL('../web/icon-192.png', import.meta.url));
@@ -154,9 +154,9 @@ test('the custom code of version 1.0.0 can be read and changed', async t => {
 
 test('the MCP server explains what is missing', async t => {
   const closed = await pair(t, { secret: null });
-  assert.match((await closed.run('list_links')).error, /API_TOKEN/);
+  assert.match((await closed.run('list_links')).error, /API_KEY/);
   assert.equal((await closed.run('check_connection')).access, 'none');
-  const wrong = await connect(t, { SLASH_LINKS_URL: closed.address, SLASH_LINKS_TOKEN: 'b'.repeat(64) });
+  const wrong = await connect(t, { SLASH_LINKS_URL: closed.address, SLASH_LINKS_API_KEY: 'b'.repeat(64) });
   assert.match((await wrong.run('list_links')).error, /did not accept/);
   const fresh = await pair(t, { secret: null, setup: false });
   assert.match((await fresh.run('check_connection')).nextStep, /create the account/);
@@ -170,12 +170,30 @@ test('the MCP server explains what is missing', async t => {
   assert.match((await away.run('check_connection')).error, /Could not reach/);
 });
 
-test('the access token is never sent on to another address', async t => {
+test('the MCP server reads its address and key from an env file', async t => {
+  const { address } = await pair(t, { env: { API_KEY: key } });
+  const file = path.join(temporary(t), 'slash-links.env');
+  for (const name of ['SLASH_LINKS_API_KEY', 'API_KEY']) {
+    fs.writeFileSync(file, `# Slash-Links\nSLASH_LINKS_URL=${address}\n${name}="${key}"\n`);
+    const { run } = await connect(t, { SLASH_LINKS_ENV_FILE: file });
+    assert.equal((await run('check_connection')).access, 'links', name);
+  }
+  const { run } = await connect(t, { SLASH_LINKS_URL: address, API_KEY: key });
+  assert.match((await run('list_links')).error, /needs a sign-in/, 'a key for something else is not sent');
+});
+
+test('env files with keys stay out of Git and out of the image', () => {
+  const read = name => fs.readFileSync(new URL(`../${name}`, import.meta.url), 'utf8').split('\n');
+  for (const line of ['.env', '.env.*', '*.env']) assert.ok(read('.gitignore').includes(line), line);
+  assert.equal(read('.dockerignore')[0], '*');
+});
+
+test('the API key is never sent on to another address', async t => {
   const seen = [];
   const listen = handler => new Promise(resolve => { const server = http.createServer(handler).listen(0, '127.0.0.1', () => { t.after(() => server.close()); resolve(`http://127.0.0.1:${server.address().port}`); }); });
   const other = await listen((request, response) => { seen.push(request.headers); response.end('{}'); });
   const proxy = await listen((request, response) => { response.writeHead(302, { location: `${other}/login?secret=1` }); response.end(); });
-  const { run } = await connect(t, { SLASH_LINKS_URL: proxy, SLASH_LINKS_TOKEN: token });
+  const { run } = await connect(t, { SLASH_LINKS_URL: proxy, SLASH_LINKS_API_KEY: key });
   const { error } = await run('list_links');
   assert.match(error, /its own sign-in/);
   assert.ok(!error.includes('secret'));
@@ -196,12 +214,14 @@ test('a prepared installation never lets Docker pick a network range, and holds 
   assert.match(basic.compose, /network_mode: bridge/);
   assert.match(basic.compose, /BASE_URL: "https:\/\/links\.example\.net"/);
   assert.match(basic.compose, /APP_NAME: "A \\"\$\$b\\""/);
-  assert.ok(!basic.compose.includes('API_TOKEN'));
-  const proxied = prepareInstall({ address: 'https://links.example.net', proxyNetwork: 'proxy_net', token: 'links', variables: { AUTH_METHOD: 'oidc', OIDC_ISSUER: 'https://id.example.net', OIDC_CLIENT_ID: 'x' } });
+  assert.ok(!basic.compose.includes('API_KEY'));
+  const proxied = prepareInstall({ address: 'https://links.example.net', proxyNetwork: 'proxy_net', apiKey: 'links', variables: { AUTH_METHOD: 'oidc', OIDC_ISSUER: 'https://id.example.net', OIDC_CLIENT_ID: 'x' } });
   assert.match(proxied.compose, /external: true\n {4}name: "proxy_net"/);
   assert.ok(!/ports:|network_mode/.test(proxied.compose));
-  assert.match(proxied.compose, /OIDC_CLIENT_SECRET: "\$\{OIDC_CLIENT_SECRET:\?/);
-  assert.match(proxied.compose, /API_TOKEN: "\$\{API_TOKEN:\?/);
+  assert.match(proxied.compose, /env_file: \.env/);
+  assert.ok(!/OIDC_CLIENT_SECRET|API_KEY:/.test(proxied.compose));
+  assert.ok(!basic.compose.includes('env_file'));
+  assert.match(proxied.steps.join(), /\.gitignore/);
   assert.match(proxied.warnings.join(), /OIDC_ALLOWED_GROUPS/);
   const open = prepareInstall({ address: 'https://links.example.net', variables: { AUTH_METHOD: 'external' } });
   assert.match(open.compose, /"127\.0\.0\.1:8787:8787"/);

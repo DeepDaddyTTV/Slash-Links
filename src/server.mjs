@@ -21,9 +21,9 @@ const CUSTOM_POLICY = "default-src 'none'; script-src 'self'; style-src 'self' '
 const COMMON = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
 const LOGOS = { 'image/png': 'logo.png', 'image/svg+xml': 'logo.svg' };
 const KB = 1024;
-// Everything an access token may do besides links, and only with admin access. The account, the sign-in and Find apps stay with people.
-const TOKEN_ROUTES = new Set(['GET /api/export', 'POST /api/import', 'GET /api/settings', 'PUT /api/settings', 'GET /api/custom', 'PUT /api/custom', 'PUT /api/logo', 'DELETE /api/logo']);
-export const TOKEN_PAGES = ['general', 'appearance'];
+// Everything an API key may do besides links, and only with admin access. The account, the sign-in and Find apps stay with people.
+const KEY_ROUTES = new Set(['GET /api/export', 'POST /api/import', 'GET /api/settings', 'PUT /api/settings', 'GET /api/custom', 'PUT /api/custom', 'PUT /api/logo', 'DELETE /api/logo']);
+export const KEY_PAGES = ['general', 'appearance'];
 
 function send(response, status, type, content, headers = {}) {
   response.writeHead(status, { ...COMMON, 'content-type': type, 'cache-control': 'no-store', 'content-length': Buffer.byteLength(content), ...headers });
@@ -185,12 +185,12 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     // Lets the iPhone and iPad app connect before anyone signs in.
     if (reading && url.pathname === '/api/app') {
       const { appName, shortHost, listRequiresLogin } = settings.values;
-      const access = auth.identifyToken(request) ? { access: config.apiTokenAccess } : {};
+      const access = auth.identifyKey(request) ? { access: config.apiKeyAccess } : {};
       return json(response, 200, { app: 'slash-links', version: VERSION, name: appName, shortHost, listRequiresLogin, ...access });
     }
 
-    const user = auth.identifyToken(request) ?? auth.identify(request);
-    const byToken = user?.via === 'token';
+    const user = auth.identifyKey(request) ?? auth.identify(request);
+    const byKey = user?.via === 'key';
     const openList = reading && url.pathname === '/api/links' && !settings.values.listRequiresLogin && !auth.needsSetup;
     if (!user && !openList) throw new UserError(401, 'Sign in first.');
 
@@ -202,8 +202,8 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     if (alias && method === 'PUT') return json(response, 200, links.update(alias, await readJson(request)));
     if (alias && method === 'DELETE') { links.remove(alias); return json(response, 200, { deleted: alias }); }
 
-    if (!user.admin) throw new UserError(403, byToken ? 'This access token can only manage links. API_TOKEN_ACCESS sets what it may do.' : 'Only an admin can do that.');
-    if (byToken && !TOKEN_ROUTES.has(route)) throw new UserError(403, 'An access token cannot do that. Use the settings pages.');
+    if (!user.admin) throw new UserError(403, byKey ? 'This API key can only manage links. API_KEY_ACCESS sets what it may do.' : 'Only an admin can do that.');
+    if (byKey && !KEY_ROUTES.has(route)) throw new UserError(403, 'An API key cannot do that. Use the settings pages.');
     if (route === 'GET /api/export') return json(response, 200, links.export(), { 'content-disposition': 'attachment; filename="slash-links.json"' });
     if (route === 'POST /api/import') {
       const { data: file, mode } = await readJson(request, 5 * KB * KB);
@@ -212,8 +212,8 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     if (route === 'GET /api/settings') return json(response, 200, settings.describe());
     if (route === 'PUT /api/settings') {
       const changes = await readJson(request, 100 * KB);
-      if (byToken && Object.keys(changes).some(key => Object.hasOwn(SETTINGS, key) && !TOKEN_PAGES.includes(SETTINGS[key].page))) {
-        throw new UserError(403, 'An access token cannot change the sign-in or Find apps. Use the settings pages.');
+      if (byKey && Object.keys(changes).some(key => Object.hasOwn(SETTINGS, key) && !KEY_PAGES.includes(SETTINGS[key].page))) {
+        throw new UserError(403, 'An API key cannot change the sign-in or Find apps. Use the settings pages.');
       }
       const changed = settings.update(changes, next => {
         if (next.dashboardAlias !== settings.values.dashboardAlias && links.has(next.dashboardAlias)) throw new UserError(409, 'A link already uses that dashboard shortcut.');

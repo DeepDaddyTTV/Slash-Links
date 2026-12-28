@@ -17,8 +17,9 @@ answer=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: go' h
 [ "$answer" = "302 https://links.example.net/" ] || fail "The published port gave: $answer"
 
 # The files that the MCP server writes must be valid too, with and without a proxy network.
-for options in '{}' '{proxyNetwork:"proxy",token:"links",variables:{APP_NAME:"A $b"}}'; do
+for options in '{}' '{proxyNetwork:"proxy",apiKey:"links",variables:{APP_NAME:"A $b"}}'; do
   docker run --rm "$1" node --input-type=module -e "import { prepareInstall } from './mcp/install.mjs'; process.stdout.write(prepareInstall({ address: 'https://links.example.net', ...$options }).compose)" > "$folder/prepared.yaml"
-  API_TOKEN=test docker compose -f "$folder/prepared.yaml" config -q || { cat "$folder/prepared.yaml"; exit 1; }
+  echo 'API_KEY=test' > "$folder/.env"
+  docker compose -f "$folder/prepared.yaml" config -q || { cat "$folder/prepared.yaml"; exit 1; }
 done
 echo "The Compose file works and creates no network."

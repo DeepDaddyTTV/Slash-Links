@@ -27,15 +27,15 @@ The pages use a small JSON API on the manager address. It uses the same sign-in 
 | `GET /open/ALIAS` | Opens a shortcut through the manager address, for devices that do not know the short address. |
 | `GET /healthz` | Answers 200 when the links can be read, and 503 when they cannot. No sign-in needed. |
 
-## Access token
+## API key
 
-Programs can use a token instead of the cookie. Set `API_TOKEN` on the container and send it as `Authorization: Bearer TOKEN`. The `Origin` header is still needed for changes.
+Programs can use a key instead of the cookie. Set `API_KEY` on the container and send it as `Authorization: Bearer KEY`. The `Origin` header is still needed for changes.
 
-| `API_TOKEN_ACCESS` | What the token may do |
+| `API_KEY_ACCESS` | What the key may do |
 |---|---|
 | `links` | See, add, change and delete links |
 | `admin` | Also import, export, and change the general settings, appearance, logo, custom CSS and custom JavaScript |
 
-A token cannot change the sign-in, the account or Find apps, and it does not open the pages. Custom JavaScript runs with the sign-in of everyone who opens the list, admins included, so treat an `admin` token like a password. With a token, `GET /api/app` also shows its access.
+A key cannot change the sign-in, the account or Find apps, and it does not open the pages. Custom JavaScript runs with the sign-in of everyone who opens the list, admins included, so treat an `admin` key like a password. With a key, `GET /api/app` also shows its access.
 
 Errors come back as `{"error": "..."}` with a matching status code.

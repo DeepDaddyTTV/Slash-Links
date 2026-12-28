@@ -51,9 +51,9 @@ Set `AUTH_METHOD: external` if your reverse proxy already asks people to sign in
 
 If you use a reverse proxy, set `TRUSTED_PROXIES` as well. Without it, Slash-Links cannot tell who is behind the proxy and asks everyone who comes through it to sign in. On Docker Desktop, visitors from outside can look like local ones, so leave this off there.
 
-## Access token for programs
+## API key for programs
 
-`API_TOKEN` lets a program such as the [MCP server](mcp.html) use Slash-Links without your password. It is off until you set it. See [what a token may do](api.html#access-token).
+`API_KEY` lets a program such as the [MCP server](mcp.html) use Slash-Links without your password. It is off until you set it. See [what a key may do](api.html#api-key).
 
 ## Shortcuts without a sign-in
 
