@@ -16,6 +16,11 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check that the release is on the stable branch
+        if: github.event_name == 'push'
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/stable
       - id: version
         run: |
           version="$(node -p 'require("./package.json").version')"
@@ -34,6 +39,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: |
             ghcr.io/deepdaddyttv/slash-links:latest
+            ghcr.io/deepdaddyttv/slash-links:stable
             ghcr.io/deepdaddyttv/slash-links:${{ steps.version.outputs.version }}
       - name: Save the images as files
         env:

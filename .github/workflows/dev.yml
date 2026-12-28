@@ -1,0 +1,36 @@
+name: Dev image
+on:
+  push:
+    branches: [dev]
+permissions:
+  contents: read
+concurrency:
+  group: dev-image
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: docker build -t slash-links:test .
+      - run: scripts/smoke-test.sh slash-links:test
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ghcr.io/deepdaddyttv/slash-links:dev

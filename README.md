@@ -34,6 +34,10 @@ Open the address and create your account. Then [point `go` at your server](https
 
 To try it on one computer first, use `BASE_URL: http://localhost:8787`.
 
+## Versions
+
+Use the `latest` or `stable` tag for the newest release, or `dev` to try work in progress. The `stable` branch holds the release, and changes land on the `dev` branch first.
+
 ## Wiki
 
 The [wiki](https://deepdaddyttv.github.io/Slash-Links/) covers [installing](https://deepdaddyttv.github.io/Slash-Links/install.html), [every setting](https://deepdaddyttv.github.io/Slash-Links/settings.html), [OAuth](https://deepdaddyttv.github.io/Slash-Links/sign-in.html), [styling](https://deepdaddyttv.github.io/Slash-Links/appearance.html) and [troubleshooting](https://deepdaddyttv.github.io/Slash-Links/troubleshooting.html).
