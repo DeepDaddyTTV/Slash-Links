@@ -37,3 +37,13 @@ test('the setup we hand out never lets Docker pick a network range', () => {
   }
   assert.match(read('docs/network.md'), /networks:\n {2}proxy:\n {4}external: true/);
 });
+
+test('the wiki has the colors and fonts of the app, and starts dark', () => {
+  const css = fs.readFileSync(new URL('assets/wiki.css', docs), 'utf8');
+  const colors = block => Object.fromEntries(Object.keys(DEFAULTS.dark).map(part => [part, block.match(new RegExp(`--${part.toLowerCase()}:(#\\w{6})`))?.[1]]));
+  assert.deepEqual(colors(css.match(/^:root\{color-scheme:dark;[^}]+/m)[0]), DEFAULTS.dark);
+  assert.deepEqual(colors(css.match(/^:root\[data-theme=light\]\{color-scheme:light;[^}]+/m)[0]), DEFAULTS.light);
+  const fonts = [...css.matchAll(/url\("(fonts\/[^"]+)"\)/g)].map(([, file]) => file);
+  assert.equal(fonts.length, 4);
+  for (const file of fonts) assert.deepEqual(fs.readFileSync(new URL(`assets/${file}`, docs)), fs.readFileSync(new URL(`../web/${file}`, import.meta.url)), file);
+});

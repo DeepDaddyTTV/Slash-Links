@@ -6,13 +6,16 @@
 <title>{{ page.title }} | {{ site.title }}</title>
 <meta name="description" content="{{ page.description | default: site.description }}">
 <link rel="icon" href="{{ '/assets/mark.svg' | relative_url }}">
+<link rel="preload" as="font" type="font/woff2" href="{{ '/assets/fonts/plex-sans-400.woff2' | relative_url }}" crossorigin>
 <link rel="stylesheet" href="{{ '/assets/wiki.css' | relative_url }}">
+<script src="{{ '/assets/theme.js' | relative_url }}"></script>
 </head>
 <body>
-<header><a class="brand" href="{{ '/' | relative_url }}"><img src="{{ '/assets/mark.svg' | relative_url }}" alt="" width="32" height="32">{{ site.title }}</a><a href="https://github.com/DeepDaddyTTV/Slash-Links">GitHub</a></header>
+<a class="skip" href="#content">Skip to content</a>
+<header><div class="bar"><a class="brand" href="{{ '/' | relative_url }}"><img src="{{ '/assets/mark.svg' | relative_url }}" alt="" width="36" height="36">Slash-Links</a><div class="tools"><a href="https://github.com/DeepDaddyTTV/Slash-Links">GitHub</a><button class="theme-switch" type="button" hidden id="theme-switch" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button></div></div></header>
 <div class="page">
 <nav aria-label="Wiki">{% for item in site.data.nav %}<a href="{{ item.url | relative_url }}"{% if item.url == page.url %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>
-<main>{{ content }}</main>
+<main id="content">{{ content }}</main>
 </div>
 </body>
 </html>
