@@ -18,6 +18,7 @@ header{background:var(--panel);border-bottom:1px solid var(--border)}
 .brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;color:var(--text);text-decoration:none}
 .tools{display:flex;align-items:center;gap:14px}
 .tools a{display:inline-flex;align-items:center;min-height:44px}
+footer{max-width:1120px;margin:0 auto;padding:24px;border-top:1px solid var(--border);color:var(--muted)}
 .theme-switch{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
 .theme-switch:hover{border-color:var(--text)}
 .theme-switch svg{grid-area:1/1;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -42,6 +43,8 @@ pre code{font:inherit}
 @media (max-width:760px){
   h1{font-size:30px}
   .bar{padding:12px 16px}
+  .tools .support{display:none}
+  footer{padding:24px 16px}
   .page{padding:24px 16px 48px}
   nav{flex:1 1 100%;flex-direction:row;flex-wrap:wrap}
 }

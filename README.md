@@ -67,6 +67,12 @@ npm test
 BASE_URL=http://localhost:8787 DATA_DIR=./data npm start
 ```
 
+## Support
+
+If Slash-Links has been useful, you can support the project here:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-0b7253?style=for-the-badge&logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/DeepDaddyTTV)
+
 ## License
 
 Slash-Links uses the [MIT License](LICENSE). The IBM Plex fonts in `web/fonts` use the [SIL Open Font License](web/fonts/LICENSE.txt).
