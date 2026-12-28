@@ -54,7 +54,7 @@ export function prepareInstall({ address, version = 'latest', port = 8787, varia
   if (open) warnings.push(`AUTH_METHOD=external turns off the sign-in of Slash-Links. Anyone who can reach the container has full access, so the proxy must ask people to sign in.${proxyNetwork ? '' : ' The port is only open on the server itself.'} Check with the person that this is what they want.`);
   if (values.authRequired === 'disabled_for_local') warnings.push('AUTH_REQUIRED=disabled_for_local gives every device with a private network address full access. Check with the person that this is what they want.');
   if (oauth && !values.oidcAllowedGroups && !values.oidcAllowedEmails) warnings.push('Everyone the OAuth provider accepts can sign in and edit links. Set OIDC_ALLOWED_GROUPS or OIDC_ALLOWED_EMAILS to limit that.');
-  if (token === 'admin') warnings.push('The access token can change the name, theme, colors, CSS and short address, and replace all links. It cannot change the sign-in, the account or the custom JavaScript.');
+  if (token === 'admin') warnings.push('The access token can change the look, the short address and the custom JavaScript, and replace all links. JavaScript runs with the sign-in of everyone who opens the list, so only give this token to a program that the person trusts.');
 
   const steps = [
     'Save the file as compose.yaml in its own folder on the server.',

@@ -18,6 +18,8 @@ The pages use a small JSON API on the manager address. It uses the same sign-in 
 | `PUT /api/settings` | Changes the settings you send. Admins only. |
 | `GET /api/custom` | Shows the custom `css` and `js`. Admins only. |
 | `PUT /api/custom` | Replaces the custom `css` and `js`. Admins only. |
+| `PUT /api/logo` | Replaces the logo with the SVG or PNG you send. Admins only. |
+| `DELETE /api/logo` | Brings back the default logo. Admins only. |
 | `POST /api/discovery` | Starts a search for apps, or joins the one that is running. Admins only. |
 | `GET /api/discovery` | Shows the progress and results of the last search. Admins only. |
 | `DELETE /api/discovery` | Stops the search and keeps what it found. Admins only. |
@@ -32,8 +34,8 @@ Programs can use a token instead of the cookie. Set `API_TOKEN` on the container
 | `API_TOKEN_ACCESS` | What the token may do |
 |---|---|
 | `links` | See, add, change and delete links |
-| `admin` | Also import, export, and change the general settings, appearance and custom CSS |
+| `admin` | Also import, export, and change the general settings, appearance, logo, custom CSS and custom JavaScript |
 
-A token can never change the sign-in, the account, Find apps, the logo or the custom JavaScript, and it does not open the pages. With a token, `GET /api/app` also shows its access.
+A token cannot change the sign-in, the account or Find apps, and it does not open the pages. Custom JavaScript runs with the sign-in of everyone who opens the list, admins included, so treat an `admin` token like a password. With a token, `GET /api/app` also shows its access.
 
 Errors come back as `{"error": "..."}` with a matching status code.

@@ -11,7 +11,8 @@ You can ask it to:
 - write a Compose file for a new Slash-Links and walk you through the steps
 - check why `go/` does not work on your computer
 - add, change, delete, import and export links
-- change the name, theme, colors, CSS and other general settings
+- change the name, logo, theme, colors and other general settings
+- write custom CSS and JavaScript for you
 
 It runs on your own computer and talks only to your Slash-Links. You need [Node.js](https://nodejs.org) 24 or newer with Git, or Docker.
 
@@ -76,7 +77,9 @@ Copy the token from `.env` into the settings of your app. Do not paste it into a
 | `API_TOKEN_ACCESS` | What the agent may do |
 |---|---|
 | `links` | See, add, change and delete links |
-| `admin` | Also import, export, and change the general settings, appearance and custom CSS |
+| `admin` | Also import, export, and change the general settings, appearance, logo, custom CSS and custom JavaScript |
+
+Custom JavaScript runs for everyone who opens the list, with their sign-in. A script could do anything that you can do there, so treat an `admin` token like your password and read a script before you agree to it.
 
 To take the access away, remove `API_TOKEN` or change it, and start the container again. Use an `https` address outside your own network, because the token is sent with every request.
 
@@ -86,8 +89,7 @@ These stay with you, on the settings pages or in the Compose file:
 
 - the account and its password
 - who may sign in, and what needs a sign-in
-- custom JavaScript, because it runs for everyone who opens the page
-- Find apps and the logo
+- Find apps
 
 It also does not start containers. It writes the Compose file, and you or your agent run it.
 
@@ -99,4 +101,4 @@ You can still set `API_TOKEN` with `API_TOKEN_ACCESS: links` on such a copy, whi
 
 ## Keep control
 
-Your app can ask you before each change. The tools say whether they only read, add something, or can overwrite something, so leave those questions on for the last kind. Before a big import, ask for an export first.
+Your app can ask you before each change. The tools say whether they only read, add something, or can overwrite something, so leave those questions on for the last kind. Before a big import, ask for an export first. A replaced logo is not kept, so save your own copy.

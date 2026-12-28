@@ -21,16 +21,16 @@ export class Client {
     }
   }
 
-  async call(method, path, body) {
+  async call(method, path, body, type = 'application/json') {
     if (!this.origin) throw new Error('No Slash-Links is connected yet. Set SLASH_LINKS_URL to its manager address in the settings of this MCP server. prepare_install works without one.');
     const response = await this.fetch(this.origin + path, {
       method,
       headers: {
         accept: 'application/json', origin: this.origin,
         ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
-        ...(body === undefined ? {} : { 'content-type': 'application/json' })
+        ...(body === undefined ? {} : { 'content-type': type })
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) })
+      ...(body === undefined ? {} : { body: type === 'application/json' ? JSON.stringify(body) : body })
     });
     let data = null;
     try { data = JSON.parse(await response.text()); } catch { /* Not from Slash-Links. */ }
@@ -47,5 +47,19 @@ export class Client {
         : 'This Slash-Links needs a sign-in. The person who runs it can set API_TOKEN on the container, and SLASH_LINKS_TOKEN to the same value for this MCP server.');
     }
     throw failure(data.error);
+  }
+
+  async customCode() {
+    try { return await this.call('GET', '/api/custom'); }
+    catch (error) {
+      if (error.status !== 404) throw error;
+      // Version 1.0.0 only has the files that the page loads.
+      const [css, js] = await Promise.all(['css', 'js'].map(async kind => {
+        const response = await this.fetch(`${this.origin}/custom.${kind}`);
+        if (!response.ok) throw new Error(`The custom ${kind === 'css' ? 'CSS' : 'JavaScript'} could not be read.`);
+        return response.text();
+      }));
+      return { css, js };
+    }
   }
 }

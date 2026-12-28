@@ -9,7 +9,7 @@ import { Client as Mcp } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { prepareInstall } from '../mcp/install.mjs';
 import { loadConfig } from '../src/config.mjs';
-import { link, start } from './helpers.mjs';
+import { link, start, temporary } from './helpers.mjs';
 
 const token = 'a1'.repeat(32);
 const bearer = value => ({ cookie: '', headers: { authorization: `Bearer ${value}` } });
@@ -52,7 +52,7 @@ test('a links token manages links and nothing else', async t => {
   assert.equal((await send('POST', '/api/links', link('photos'))).status, 201);
   assert.equal((await send('GET', '/api/links')).body.links.length, 2);
   assert.equal((await send('GET', '/api/app')).body.access, 'links');
-  for (const [method, url, body] of [['GET', '/api/export'], ['POST', '/api/import', {}], ['GET', '/api/settings'], ['PUT', '/api/settings', { appName: 'X' }], ['GET', '/api/custom'], ['PUT', '/api/custom', { css: '', js: '' }], ['PUT', '/api/account', {}]]) {
+  for (const [method, url, body] of [['GET', '/api/export'], ['POST', '/api/import', {}], ['GET', '/api/settings'], ['PUT', '/api/settings', { appName: 'X' }], ['GET', '/api/custom'], ['PUT', '/api/custom', { css: '', js: '' }], ['PUT', '/api/logo', '<svg/>'], ['DELETE', '/api/logo'], ['PUT', '/api/account', {}]]) {
     assert.equal((await send(method, url, body)).status, 403, `${method} ${url}`);
   }
   assert.equal((await app.send('GET', '/api/links', bearer(`${token}x`))).status, 401);
@@ -62,7 +62,7 @@ test('a links token manages links and nothing else', async t => {
   assert.equal((await app.get('/settings/general', bearer(token))).status, 302);
 });
 
-test('an admin token cannot touch the sign-in, the account, Find apps, the logo or scripts', async t => {
+test('an admin token cannot touch the sign-in, the account or Find apps', async t => {
   const app = await start(t, { env: { API_TOKEN: token, API_TOKEN_ACCESS: 'admin' } });
   await app.send('PUT', '/api/custom', { body: { css: 'a{}', js: 'let a' } });
   const send = (method, url, body) => app.send(method, url, { ...bearer(token), body });
@@ -70,12 +70,11 @@ test('an admin token cannot touch the sign-in, the account, Find apps, the logo 
     assert.equal((await send('PUT', '/api/settings', changes)).status, 403, JSON.stringify(changes));
   }
   assert.equal(app.settings.values.appName, 'Slash-Links');
-  for (const [method, url, body] of [['PUT', '/api/account', {}], ['POST', '/api/discovery'], ['GET', '/api/discovery'], ['POST', '/api/discovery/test', {}], ['PUT', '/api/logo', '<svg/>'], ['DELETE', '/api/logo']]) {
+  for (const [method, url, body] of [['PUT', '/api/account', {}], ['POST', '/api/discovery'], ['GET', '/api/discovery'], ['POST', '/api/discovery/test', {}]]) {
     assert.equal((await send(method, url, body)).status, 403, `${method} ${url}`);
   }
-  assert.equal((await send('PUT', '/api/custom', { css: 'b{}', js: 'let b' })).status, 403);
-  assert.equal((await send('PUT', '/api/custom', { css: 'b{}', js: 'let a' })).status, 200);
-  assert.deepEqual((await send('GET', '/api/custom')).body, { css: 'b{}', js: 'let a' });
+  assert.equal((await send('PUT', '/api/custom', { css: 'b{}', js: 'let b' })).status, 200);
+  assert.deepEqual((await send('GET', '/api/custom')).body, { css: 'b{}', js: 'let b' });
   assert.equal((await send('PUT', '/api/settings', { appName: 'Home' })).status, 200);
 });
 
@@ -107,10 +106,50 @@ test('the MCP server changes settings, CSS and many links with an admin token', 
   await app.send('PUT', '/api/custom', { body: { css: 'a{}', js: 'let a' } });
   assert.deepEqual(await run('set_custom_css', { css: 'b{}' }), { saved: true, before: 'a{}' });
   assert.equal(fs.readFileSync(path.join(app.dataDir, 'custom.js'), 'utf8'), 'let a');
+  assert.deepEqual(await run('set_custom_javascript', { js: 'let b' }), { saved: true, before: 'let a' });
+  assert.deepEqual(await run('get_custom_code'), { css: 'b{}', js: 'let b' });
   assert.equal((await run('import_links', { links: [link('one'), link('two')], mode: 'preview' })).added, 2);
   assert.equal(app.links.export().links.length, 0);
   await run('import_links', { links: [link('one'), link('two')], mode: 'skip' });
   assert.equal((await run('export_links')).links.length, 2);
+});
+
+test('the MCP server changes the logo from text or a file, and restores it', async t => {
+  const { app, run } = await pair(t, { env: { API_TOKEN: token, API_TOKEN_ACCESS: 'admin' } });
+  const folder = temporary(t);
+  const file = (name, content) => { fs.writeFileSync(path.join(folder, name), content); return path.join(folder, name); };
+  const png = fs.readFileSync(new URL('../web/icon-192.png', import.meta.url));
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+  assert.deepEqual(await run('set_logo', { svg }), { saved: true });
+  assert.equal((await app.get('/logo')).text, svg);
+  assert.deepEqual(await run('set_logo', { file: file('logo.png', png) }), { saved: true });
+  assert.deepEqual(fs.readFileSync(path.join(app.dataDir, 'logo.png')), png);
+  assert.match((await run('set_logo', { file: file('fake.png', 'secret') })).error, /not a valid/);
+  assert.match((await run('set_logo', { file: file('notes.txt', 'secret') })).error, /\.svg or \.png/);
+  assert.match((await run('set_logo', { file: path.join(folder, 'gone.png') })).error, /ENOENT/);
+  assert.match((await run('set_logo', { file: 'logo.png' })).error, /full path/);
+  assert.match((await run('set_logo', { svg, file: '/a.svg' })).error, /either/);
+  assert.match((await run('set_logo', { file: file('big.png', Buffer.alloc(600 * 1024)) })).error, /512 KB/);
+  assert.deepEqual(await run('reset_logo'), { saved: true });
+  assert.ok(!fs.existsSync(path.join(app.dataDir, 'logo.png')));
+});
+
+test('the custom code of version 1.0.0 can be read and changed', async t => {
+  const code = { css: 'a{}', js: 'let a' };
+  const server = http.createServer(async (request, response) => {
+    const kind = request.url.match(/^\/custom\.(css|js)$/)?.[1];
+    if (kind) return response.end(code[kind]);
+    if (request.method !== 'PUT') { response.writeHead(404); return response.end('{"error":"Not found."}'); }
+    let body = '';
+    for await (const part of request) body += part;
+    Object.assign(code, JSON.parse(body));
+    return response.end('{"ok":true}');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const { run } = await connect(t, { SLASH_LINKS_URL: `http://127.0.0.1:${server.address().port}` });
+  assert.deepEqual(await run('set_custom_css', { css: 'b{}' }), { saved: true, before: 'a{}' });
+  assert.deepEqual(code, { css: 'b{}', js: 'let a' });
 });
 
 test('the MCP server explains what is missing', async t => {
@@ -147,7 +186,7 @@ test('tools say whether they can overwrite something', async t => {
   const { client } = await connect(t);
   const { tools } = await client.listTools();
   const names = check => tools.filter(check).map(tool => tool.name).sort();
-  assert.deepEqual(names(tool => tool.annotations.destructiveHint), ['delete_link', 'import_links', 'set_custom_css', 'update_link', 'update_settings']);
+  assert.deepEqual(names(tool => tool.annotations.destructiveHint), ['delete_link', 'import_links', 'reset_logo', 'set_custom_css', 'set_custom_javascript', 'set_logo', 'update_link', 'update_settings']);
   assert.deepEqual(names(tool => !tool.annotations.readOnlyHint && !tool.annotations.destructiveHint), ['add_link']);
   assert.ok(!Object.keys(tools.find(tool => tool.name === 'update_settings').inputSchema.properties).some(key => /auth|oidc|login|discovery/i.test(key)));
 });

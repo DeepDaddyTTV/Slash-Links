@@ -21,8 +21,8 @@ const CUSTOM_POLICY = "default-src 'none'; script-src 'self'; style-src 'self' '
 const COMMON = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
 const LOGOS = { 'image/png': 'logo.png', 'image/svg+xml': 'logo.svg' };
 const KB = 1024;
-// Everything an access token may do besides links, and only with admin access. Accounts, sign-in and scripts stay with people.
-const TOKEN_ROUTES = new Set(['GET /api/export', 'POST /api/import', 'GET /api/settings', 'PUT /api/settings', 'GET /api/custom', 'PUT /api/custom']);
+// Everything an access token may do besides links, and only with admin access. The account, the sign-in and Find apps stay with people.
+const TOKEN_ROUTES = new Set(['GET /api/export', 'POST /api/import', 'GET /api/settings', 'PUT /api/settings', 'GET /api/custom', 'PUT /api/custom', 'PUT /api/logo', 'DELETE /api/logo']);
 export const TOKEN_PAGES = ['general', 'appearance'];
 
 function send(response, status, type, content, headers = {}) {
@@ -231,8 +231,6 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     if (route === 'PUT /api/custom') {
       const { css, js } = await readJson(request, 1024 * KB);
       if (typeof css !== 'string' || typeof js !== 'string') throw new UserError(400, 'Send css and js as text.');
-      // A script runs with the rights of everyone who opens the page, so it would outlive the token.
-      if (byToken && js !== readText('custom.js')) throw new UserError(403, 'An access token cannot change the custom JavaScript. Use the settings pages.');
       for (const [name, content] of [['custom.css', css], ['custom.js', js]]) if (content !== readText(name)) save(name, content);
       return json(response, 200, { ok: true });
     }
