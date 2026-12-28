@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.deepdaddyttv.slashlinks</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>slash-links</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Slash-Links connects to the server you enter, which may be on your own network.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>SlashSans-Regular.ttf</string>
+		<string>SlashSans-SemiBold.ttf</string>
+		<string>SlashSans-Bold.ttf</string>
+		<string>SlashMono-Medium.ttf</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+</dict>
+</plist>

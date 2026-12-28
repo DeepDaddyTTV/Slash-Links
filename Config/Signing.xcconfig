@@ -1,0 +1,2 @@
+// Put SLASH_LINKS_TEAM = YOURTEAMID in Config/Team.xcconfig, which stays on your Mac.
+#include? "Team.xcconfig"

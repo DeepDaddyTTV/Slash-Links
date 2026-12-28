@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slash-Links</title>
+<link rel="stylesheet" href="popup.css">
+<script src="shortcuts.js" defer></script>
+<script src="popup.js" defer></script>
+</head>
+<body>
+<main>
+  <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#0a6e52"/><path d="M22.5 7.5 13.5 28.5" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg><span>Slash-Links</span></div>
+  <form hidden>
+    <label for="alias">Open a shortcut</label>
+    <div class="row">
+      <div class="prefixed"><span id="word"></span><input id="alias" type="text" maxlength="50" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
+      <button type="submit">Open</button>
+    </div>
+    <p id="problem" role="alert"></p>
+  </form>
+  <ul id="matches" aria-label="Matching links" hidden></ul>
+  <p id="connect" hidden>Open the Slash-Links app to connect to your server.</p>
+  <nav><a id="all" hidden>All links</a><a id="app" href="slash-links://open">Open Slash-Links</a></nav>
+</main>
+</body>
+</html>

@@ -1,0 +1,9 @@
+build/
+DerivedData/
+xcuserdata/
+*.xcresult
+*.ipa
+*.xcarchive
+*.mobileprovision
+.DS_Store
+Config/Team.xcconfig
