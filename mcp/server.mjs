@@ -39,8 +39,7 @@ export function createServer(client) {
     const attempt = async path => { try { return await client.call('GET', path); } catch (error) { if (!error.status) throw error; return { problem: error.message, status: error.status }; } };
     const health = await attempt('/healthz');
     if (health.problem) return { address: client.origin, working: false, problem: health.problem };
-    const [app, links, settings] = [await attempt('/api/app'), await attempt('/api/links'), await attempt('/api/settings')];
-    const first = await client.fetch(`${client.origin}/`);
+    const [app, links, settings, first] = await Promise.all([attempt('/api/app'), attempt('/api/links'), attempt('/api/settings'), client.fetch(`${client.origin}/`)]);
     const needsAccount = first.headers.get('location') === '/setup';
     const open = settings.authMethod && !app.access;
     const access = app.access ?? (open ? 'admin' : links.problem ? 'none' : 'read');

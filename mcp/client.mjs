@@ -1,7 +1,7 @@
 import { loadConfig, readVariable } from '../src/config.mjs';
 import { ConfigError } from '../src/errors.mjs';
 
-const WAIT = 15_000;
+const WAIT = 30_000;
 
 // Talks to a running Slash-Links through the same API as its pages.
 export class Client {
