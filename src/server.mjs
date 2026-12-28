@@ -165,7 +165,7 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
       if (!user) return redirect(response, loginPath(pathname));
       if (!user.admin) return redirect(response, '/');
       return page(response, 200, pages.settingsPage({
-        isOpen: settings.isOpen, values, scheme, user, section, settings: settings.describe(), account: auth.account, origin: config.origin, redirectUri: oidc.redirectUri,
+        isOpen: settings.isOpen, values, scheme, user, section, settings: settings.describe(), account: auth.account, apiKey: auth.key, origin: config.origin, redirectUri: oidc.redirectUri,
         code: { css: readText('custom.css'), js: readText('custom.js') }
       }));
     }
@@ -186,7 +186,7 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     // Lets the iPhone and iPad app connect before anyone signs in.
     if (reading && url.pathname === '/api/app') {
       const { appName, shortHost, listRequiresLogin } = settings.values;
-      const access = auth.identifyKey(request) ? { access: config.apiKeyAccess } : {};
+      const access = auth.identifyKey(request) ? { access: auth.key.access } : {};
       return json(response, 200, { app: 'slash-links', version: VERSION, name: appName, shortHost, listRequiresLogin, ...access });
     }
 
@@ -203,7 +203,7 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
     if (alias && method === 'PUT') return json(response, 200, links.update(alias, await readJson(request)));
     if (alias && method === 'DELETE') { links.remove(alias); return json(response, 200, { deleted: alias }); }
 
-    if (!user.admin) throw new UserError(403, byKey ? 'This API key can only manage links. API_KEY_ACCESS sets what it may do.' : 'Only an admin can do that.');
+    if (!user.admin) throw new UserError(403, byKey ? 'This API key can only manage links. A person can change that where the key was made.' : 'Only an admin can do that.');
     if (byKey && !KEY_ROUTES.has(route)) throw new UserError(403, 'An API key cannot do that. Use the settings pages.');
     if (route === 'GET /api/export') return json(response, 200, links.export(), { 'content-disposition': 'attachment; filename="slash-links.json"' });
     if (route === 'POST /api/import') {
@@ -249,6 +249,8 @@ export function createServer({ config, settings, links, auth, oidc, discovery, l
       for (const name of Object.values(LOGOS)) fs.rmSync(data(name), { force: true });
       return json(response, 200, { ok: true });
     }
+    if (route === 'POST /api/key') return json(response, 201, auth.createKey(await readJson(request)));
+    if (route === 'DELETE /api/key') { auth.removeKey(); return json(response, 200, { ok: true }); }
     if (route === 'PUT /api/account') return json(response, 200, { ok: true }, { 'set-cookie': await auth.changeAccount(request, await readJson(request)) });
     throw new UserError(404, 'Not found.');
   }

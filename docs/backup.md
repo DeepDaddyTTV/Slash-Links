@@ -13,6 +13,7 @@ Everything is in the data folder:
 | `links.json` | Your links |
 | `settings.json` | Settings, including the OAuth client secret |
 | `account.json` | The username and a hash of the password |
+| `api-key.json` | A hash of the API key, if you made one on the settings page |
 | `sessions.json` | Who is signed in. Safe to leave out. |
 | `custom.css`, `custom.js`, `logo.png` or `logo.svg` | Your styling |
 

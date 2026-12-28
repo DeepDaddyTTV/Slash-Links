@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -34,12 +35,13 @@ export function readCookie(request, name) {
 export class Auth {
   #failures = new Map();
   #hashing = Promise.resolve();
-  #account; #sessions;
+  #account; #sessions; #key;
 
   constructor(config, settings, now = Date.now) {
     Object.assign(this, { config, settings, now });
     this.accountFile = path.join(config.dataDir, 'account.json');
     this.sessionFile = path.join(config.dataDir, 'sessions.json');
+    this.keyFile = path.join(config.dataDir, 'api-key.json');
   }
 
   async start() {
@@ -49,6 +51,8 @@ export class Auth {
     if (this.#account && !(this.#account.username && this.#account.salt && this.#account.hash)) throw new Error('account.json is damaged.');
     // Losing sessions only means signing in again, so a damaged file is not fatal.
     try { this.#sessions = new Map(Object.entries(readJson(this.sessionFile, {}))); } catch { this.#sessions = new Map(); }
+    this.#key = readJson(this.keyFile, null);
+    if (this.#key && !(/^[\da-f]{64}$/.test(this.#key.hash) && ['links', 'admin'].includes(this.#key.access))) throw new Error('api-key.json is damaged. Remove it, then create a new API key.');
     return this;
   }
 
@@ -96,9 +100,37 @@ export class Auth {
   // Only for the API. Browsers never add this header on their own, and it cannot open the pages.
   identifyKey(request) {
     const { apiKey, apiKeyAccess } = this.config;
+    const hash = apiKey ? digest(apiKey) : this.#key?.hash;
     const sent = (request.headers.authorization || '').match(/^Bearer ([\x21-\x7e]+)$/i)?.[1];
-    if (!apiKey || !sent || !crypto.timingSafeEqual(Buffer.from(digest(sent)), Buffer.from(digest(apiKey)))) return null;
-    return { name: '', admin: apiKeyAccess === 'admin', via: 'key' };
+    if (!hash || !sent || !crypto.timingSafeEqual(Buffer.from(digest(sent)), Buffer.from(hash))) return null;
+    return { name: '', admin: (apiKey ? apiKeyAccess : this.#key.access) === 'admin', via: 'key' };
+  }
+
+  // What the settings page may show. Never the key or its digest.
+  get key() {
+    if (this.config.apiKey) return { locked: true, access: this.config.apiKeyAccess };
+    return this.#key && { locked: false, access: this.#key.access, ending: this.#key.ending, created: this.#key.created };
+  }
+
+  #assertKeyFree() { if (this.config.apiKey) throw new UserError(409, 'The API key is set by the container with API_KEY.'); }
+
+  // Replaces the current key. The key itself is only returned here and never stored.
+  createKey({ access } = {}) {
+    this.#assertKeyFree();
+    // A key from a visitor would still work after the owner turns a sign-in on.
+    if (this.settings.isOpen) throw new UserError(409, 'Without a sign-in, an API key can only be set with API_KEY on the container.');
+    if (!['links', 'admin'].includes(access)) throw new UserError(400, 'Choose what the key may do.');
+    const key = crypto.randomBytes(32).toString('hex');
+    const saved = { hash: digest(key), ending: key.slice(-4), access, created: new Date(this.now()).toISOString() };
+    writeJson(this.keyFile, saved);
+    this.#key = saved;
+    return { key, ...this.key };
+  }
+
+  removeKey() {
+    this.#assertKeyFree();
+    fs.rmSync(this.keyFile, { force: true });
+    this.#key = null;
   }
 
   #limit(address) {

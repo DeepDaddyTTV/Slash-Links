@@ -53,7 +53,11 @@ If you use a reverse proxy, set `TRUSTED_PROXIES` as well. Without it, Slash-Lin
 
 ## API key for programs
 
-`API_KEY` lets a program such as the [MCP server](mcp.html) use Slash-Links without your password. It is off until you set it. See [what a key may do](api.html#api-key).
+An API key lets a program such as the [MCP server](mcp.html) use Slash-Links without your password. Create one under Settings, Sign-in, or set `API_KEY` on the container. If you do both, only the one on the container works. See [what a key may do](api.html#api-key).
+
+You see a new key once. After that, Slash-Links only keeps a hash of it. Replacing or removing the key takes effect right away. Changing your password does not change the key.
+
+On a copy [without a sign-in](#handled-by-my-proxy), only the container can set a key. Otherwise a visitor could make one that still works after you turn a sign-in on.
 
 ## Shortcuts without a sign-in
 

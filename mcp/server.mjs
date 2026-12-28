@@ -57,8 +57,8 @@ export function createServer(client) {
     if (open) result.warning = 'This Slash-Links lets this computer in without a sign-in, with full access. The same goes for everyone else who can reach it the same way.';
     if (links.problem && links.status !== 401) result.problem = links.problem;
     else if (access === 'none' || access === 'read') result.problem = client.key
-      ? 'The API key was not accepted. The key has to match API_KEY on the container, and the version must be newer than 1.0.0.'
-      : 'Changes need an API key: API_KEY on the container and the same value as SLASH_LINKS_API_KEY here.';
+      ? 'The API key was not accepted. It may have been replaced or removed under Settings, Sign-in, or API_KEY on the container is different. Version 1.0.0 has no API keys.'
+      : 'Changes need an API key. The person creates one under Settings, Sign-in, and saves it as SLASH_LINKS_API_KEY in the env file of this MCP server.';
     if (needsAccount) result.nextStep = `The person has to open ${client.origin} and create the account now.`;
     if (shortHost) {
       try {

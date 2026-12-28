@@ -142,6 +142,26 @@ function check(settings, key, label, on = true, off = false, hint = '') {
 }
 const card = (title, intro, body) => html`<section class="panel card"><div><h2>${title}</h2>${intro && html`<p class="muted">${intro}</p>`}</div>${body}</section>`;
 
+const day = iso => new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(iso));
+export const KEY_ACCESS = { links: 'Links', admin: 'Links and settings' };
+function keyCard(key, isOpen, origin) {
+  const facts = [['Key', html`Ends in <span class="code" id="key-ending">${key?.ending}</span>`], ['Created', html`<span id="key-created">${key?.created && day(key.created)}</span>`], ['May manage', html`<span id="key-access">${KEY_ACCESS[key?.access]}</span>`]];
+  const option = (value, title, text) => html`<label class="option"><input type="radio" name="key-access" value="${value}" ${value === 'links' ? html`checked` : ''}><span><strong>${title}</strong><span class="muted">${text}</span></span></label>`;
+  return card('API key', 'Lets a program use Slash-Links without your password, such as an agent through the MCP server.', key?.locked
+    ? html`<p class="hint">Locked. The container sets this with <span class="code">API_KEY</span>. This key may manage ${KEY_ACCESS[key.access].toLowerCase()}. To replace or remove it, change it where the container is set up and start the container again.</p>`
+    : html`${isOpen && html`<p class="notice">This copy has no sign-in for some or all visitors, so agents can already use it without a key. To limit an agent, set <span class="code">API_KEY</span> where the container is set up.</p>`}
+${!isOpen && html`<div class="stack" id="key-none" ${key ? html`hidden` : ''}><fieldset class="options bare"><legend class="label">What the key may do</legend>
+${option('links', 'Manage links', 'See, add, change and delete links.')}${option('admin', 'Manage links and settings', 'Also the look, logo, custom CSS and JavaScript, Find apps, import and export. Never the sign-in or your account.')}</fieldset>
+<div class="buttons"><button class="button" type="button" id="key-create">Create API key</button></div></div>
+<div class="stack" id="key-new" data-origin="${origin}" hidden><p class="notice" role="status">Copy the key now. Slash-Links does not keep a readable copy, so you cannot see it again.</p>
+<div class="field"><label for="key-env">For your env file</label><textarea id="key-env" class="code" rows="5" readonly spellcheck="false" aria-describedby="key-env-hint"></textarea><p class="hint" id="key-env-hint">Save these lines as <span class="code">slash-links.env</span> on the computer with your agent. Keep the file out of Git and out of chats.</p></div>
+<div class="buttons"><button class="button button-primary" type="button" id="key-copy">Copy</button><button class="button" type="button" id="key-done">Done</button></div></div>`}
+${(key || !isOpen) && html`<div class="stack" id="key-saved" ${key ? '' : html`hidden`}><dl class="facts">${facts.map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>
+<div class="buttons">${!isOpen && html`<button class="button" type="button" id="key-replace">Replace key</button>`}<button class="button" type="button" id="key-remove">Remove key</button></div></div>`}
+<p class="form-error" id="key-error" role="alert"></p>
+<dialog id="key-confirm" aria-labelledby="key-confirm-title"><h2 id="key-confirm-title"></h2><p id="key-confirm-text"></p><div class="form-actions"><button class="button" type="button" data-close>Cancel</button><button class="button button-danger" type="button" id="key-confirm-yes"></button></div></dialog>`);
+}
+
 const SECTIONS = {
   general: ({ settings, values, origin }) => html`
 ${card('Addresses', '', html`<div class="grid">
@@ -152,7 +172,7 @@ ${select(settings, 'notFound', [['offer', 'Offer to create it'], ['page', 'Show 
 ${card('Backup', 'Your links and settings live in the folder you mounted as /data.', html`<div class="buttons"><a class="button" href="/api/export" download>Export links</a><button class="button" type="button" id="import">Import links</button><input id="import-file" type="file" accept=".json,application/json" hidden></div>
 <div id="import-review" class="import-review" hidden><p id="import-summary" role="status"></p><ul id="import-problems"></ul><div class="buttons"><button class="button button-primary" type="button" data-import="skip">Import new links</button><button class="button" type="button" data-import="replace">Import and replace existing</button><button class="button" type="button" id="import-cancel">Cancel</button></div></div>`)}`,
 
-  login: ({ settings, account, redirectUri }) => {
+  login: ({ settings, account, apiKey, isOpen, origin, redirectUri }) => {
     const method = settings.authMethod;
     const option = (value, title, text) => html`<label class="option"><input type="radio" name="authMethod" data-setting="authMethod" value="${value}" ${method.value === value ? html`checked` : ''} ${method.locked ? html`disabled` : ''}><span><strong>${title}</strong><span class="muted">${text}</span></span></label>`;
     return html`
@@ -171,6 +191,7 @@ ${field(settings, 'oidcScopes', { wide: true })}</div>
 <p class="notice" id="open-warning" hidden>With no allowed groups or email addresses, everyone the provider accepts can sign in and edit links. With Google, that is anyone with a Google account.</p>`)}</div>
 ${card('What needs a sign-in', '', html`<div>${check(settings, 'listRequiresLogin', 'Seeing the list of links')}${check(settings, 'redirectsRequireLogin', 'Following a shortcut')}${check(settings, 'authRequired', 'Skip the sign-in for devices on my local network', 'disabled_for_local', 'enabled')}</div>
 <p class="muted">Changing links always needs a sign-in, unless your proxy handles it or local devices skip it. Skipping gives every local device full access, including these settings.</p>`)}
+${keyCard(apiKey, isOpen, origin)}
 ${card('Your account', account?.locked ? 'The container sets this with ADMIN_USERNAME and ADMIN_PASSWORD.' : 'The username and password stored in this container.', !account?.locked && html`<form id="account" class="grid">
 <div class="field"><label for="account-name">Username</label><input id="account-name" value="${account?.username ?? ''}" required maxlength="100" autocomplete="username"></div>
 ${account ? passwordField('account-current', 'Current password', 'current-password') : html`<div></div>`}

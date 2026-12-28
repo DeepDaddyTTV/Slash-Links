@@ -275,3 +275,56 @@ test('a prepared installation refuses values that the container would refuse', (
   assert.match(prepare({ DISCOVERY: 'true', DISCOVERY_HOST: '10.0.0.2' })().compose, /DISCOVERY_HOST: "10\.0\.0\.2"/);
   assert.throws(prepare({ 'X\n  privileged': 'true' }), /not a setting/);
 });
+
+test('a key from the settings page works, is stored as a hash, and stops when replaced or removed', async t => {
+  const dataDir = temporary(t);
+  const app = await start(t, { dataDir });
+  assert.equal((await app.send('POST', '/api/key', { cookie: '', body: { access: 'links' } })).status, 401);
+  assert.equal((await app.send('POST', '/api/key', { body: { access: 'all' } })).status, 400);
+  const make = async access => (await app.send('POST', '/api/key', { body: { access } })).body;
+  const access = async value => (await app.send('GET', '/api/app', bearer(value))).body.access;
+  const first = await make('links');
+  assert.match(first.key, /^[\da-f]{64}$/);
+  assert.equal(await access(first.key), 'links');
+  assert.equal((await app.send('GET', '/api/settings', bearer(first.key))).status, 403);
+  const second = await make('admin');
+  assert.equal(await access(first.key), undefined);
+  assert.equal(await access(second.key), 'admin');
+  for (const method of ['POST', 'DELETE']) assert.equal((await app.send(method, '/api/key', { ...bearer(second.key), body: { access: 'admin' } })).status, 403, 'a key cannot manage keys');
+  assert.ok(!fs.readFileSync(path.join(dataDir, 'api-key.json'), 'utf8').includes(second.key));
+  const page = (await app.get('/settings/login')).text;
+  assert.ok(page.includes(second.key.slice(-4)) && !page.includes(second.key) && page.includes('Links and settings'));
+
+  const again = await start(t, { dataDir, setup: false });
+  assert.equal((await again.send('GET', '/api/app', bearer(second.key))).body.access, 'admin', 'it survives a restart');
+  assert.equal((await app.send('DELETE', '/api/key')).status, 200);
+  assert.equal(await access(second.key), undefined);
+  assert.ok(!fs.existsSync(path.join(dataDir, 'api-key.json')));
+});
+
+test('API_KEY on the container wins over a key from the settings page and locks the card', async t => {
+  const dataDir = temporary(t);
+  const made = (await (await start(t, { dataDir })).send('POST', '/api/key', { body: { access: 'admin' } })).body.key;
+  const app = await start(t, { dataDir, setup: false, env: { API_KEY: key } });
+  app.state.cookie = (await app.send('POST', '/api/login', { body: { username: 'owner', password: 'correct horse battery' } })).cookies[0];
+  assert.equal((await app.send('GET', '/api/links', bearer(made))).status, 401);
+  assert.equal((await app.send('GET', '/api/links', bearer(key))).status, 200);
+  for (const method of ['POST', 'DELETE']) assert.equal((await app.send(method, '/api/key', { body: { access: 'links' } })).status, 409);
+  const { text } = await app.get('/settings/login');
+  assert.match(text, /API_KEY<\/span>\. This key may manage links\./);
+  assert.ok(!text.includes('id="key-create"'));
+});
+
+test('nobody can create a key on a copy without a sign-in, but an old one can be removed', async t => {
+  const dataDir = temporary(t);
+  await (await start(t, { dataDir })).send('POST', '/api/key', { body: { access: 'admin' } });
+  for (const env of [{ AUTH_METHOD: 'external' }, { AUTH_REQUIRED: 'disabled_for_local' }]) {
+    const app = await start(t, { dataDir, setup: false, env });
+    assert.equal((await app.send('POST', '/api/key', { body: { access: 'links' } })).status, 409);
+    const { text } = await app.get('/settings/login');
+    assert.ok(!text.includes('id="key-create"') && !text.includes('id="key-replace"') && text.includes('id="key-remove"'));
+  }
+  const app = await start(t, { dataDir, setup: false, env: { AUTH_METHOD: 'external' } });
+  assert.equal((await app.send('DELETE', '/api/key')).status, 200);
+  assert.ok(!(await app.get('/settings/login')).text.includes('id="key-saved"'));
+});

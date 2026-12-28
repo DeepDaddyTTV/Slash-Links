@@ -21,7 +21,15 @@ It runs on your own computer and talks only to your Slash-Links. You need [Node.
 
 An agent does not get your password. It uses an API key that you put in an env file. A copy [without a sign-in](#copies-without-a-sign-in) does not need one.
 
-**On the server**, open the folder with your `compose.yaml` and make a key:
+1. Open Settings, Sign-in, and find the API key card.
+2. Choose what the key may do and create it.
+3. Copy the two lines it shows into a file such as `slash-links.env`, on the computer with your agent.
+
+You see the key once. Keep the file out of Git and out of chats. If the folder is in Git, add the file to `.gitignore` first.
+
+### Set the key on the server instead
+
+This suits a server that you set up with files only. Open the folder with your `compose.yaml` and make a key:
 
 ```sh
 echo "API_KEY=$(openssl rand -hex 32)" >> .env
@@ -34,14 +42,12 @@ Add one line to the service in `compose.yaml`, next to `image`, and run `docker 
     env_file: .env
 ```
 
-**On the computer with your agent**, make a file such as `slash-links.env` with your manager address and the same key:
+`API_KEY_ACCESS` in the same file sets what the key may do: `links`, which is the default, or `admin`. Then make `slash-links.env` on the computer with your agent, with your manager address and the same key:
 
 ```sh
 SLASH_LINKS_URL=https://links.example.net
 SLASH_LINKS_API_KEY=the key from the server
 ```
-
-Keep both files out of Git and out of chats. If a folder is in Git, add the file to `.gitignore` first.
 
 ## Add it to your app
 
@@ -82,16 +88,14 @@ If the agent runs on the server itself, it can use the `.env` file from above. A
 
 ## Choose what it may do
 
-`API_KEY_ACCESS` in the `.env` file on the server sets what the key may do. Without it, the key only manages links.
-
-| `API_KEY_ACCESS` | What the agent may do |
+| Access | What the agent may do |
 |---|---|
-| `links` | See, add, change and delete links |
-| `admin` | Also import, export, and find apps, and change the general settings, Find apps, appearance, logo, custom CSS and custom JavaScript |
+| Links, or `API_KEY_ACCESS: links` | See, add, change and delete links |
+| Links and settings, or `API_KEY_ACCESS: admin` | Also import, export, and find apps, and change the general settings, Find apps, appearance, logo, custom CSS and custom JavaScript |
 
-Custom JavaScript runs for everyone who opens the list, with their sign-in. A script could do anything that you can do there, so treat an `admin` key like your password and read a script before you agree to it.
+Custom JavaScript runs for everyone who opens the list, with their sign-in. A script could do anything that you can do there, so treat a key that manages settings like your password and read a script before you agree to it.
 
-To take the access away, remove `API_KEY` or change it, and start the container again. Use an `https` address outside your own network, because the key is sent with every request.
+To take the access away, remove or replace the key on the settings page. If the server sets it, change `API_KEY` there and start the container again. Use an `https` address outside your own network, because the key is sent with every request.
 
 ## What it cannot do
 
@@ -110,7 +114,7 @@ It needs a Slash-Links that searches one device at a time. With an older version
 
 ## Copies without a sign-in
 
-With `AUTH_METHOD: external`, or `AUTH_REQUIRED: disabled_for_local` on your home network, Slash-Links gives everyone who reaches it full access. The MCP server then works without a key and can do everything in the `admin` row. If your proxy asks for its own sign-in, the MCP server cannot get past it.
+With `AUTH_METHOD: external`, or `AUTH_REQUIRED: disabled_for_local` on your home network, Slash-Links gives everyone who reaches it full access. The MCP server then works without a key and can do everything in the second row. If your proxy asks for its own sign-in, the MCP server cannot get past it.
 
 You can still set `API_KEY` with `API_KEY_ACCESS: links` on such a copy, which limits this MCP server. It does not limit other programs that can reach Slash-Links.
 

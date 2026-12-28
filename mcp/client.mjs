@@ -52,8 +52,8 @@ export class Client {
     }
     if (response.status === 401) {
       throw failure(this.key
-        ? 'Slash-Links did not accept the API key. Check that SLASH_LINKS_API_KEY matches API_KEY on the container, and that this version of Slash-Links has API keys.'
-        : 'This Slash-Links needs a sign-in. The person who runs it can set API_KEY on the container, and SLASH_LINKS_API_KEY to the same value for this MCP server.');
+        ? 'Slash-Links did not accept the API key. It may have been replaced or removed under Settings, Sign-in, or API_KEY on the container is different. Version 1.0.0 has no API keys.'
+        : 'This Slash-Links needs a sign-in. The person who runs it can create an API key under Settings, Sign-in, and save it as SLASH_LINKS_API_KEY in the env file of this MCP server.');
     }
     throw failure(data.error);
   }

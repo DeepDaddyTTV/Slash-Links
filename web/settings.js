@@ -87,6 +87,43 @@ if (root.dataset.section === 'login') {
   root.addEventListener('input', update);
   update();
   $('#redirect-uri').addEventListener('focus', event => event.target.select());
+  const failKey = error => { $('#key-error').textContent = error?.message ?? ''; };
+  const showKey = state => { for (const name of ['none', 'new', 'saved']) if ($(`#key-${name}`)) $(`#key-${name}`).hidden = name !== state; };
+  const createKey = async access => {
+    failKey();
+    try {
+      const { key, ending, created } = await api('/api/key', { method: 'POST', body: { access } });
+      $('#key-env').value = `SLASH_LINKS_URL=${$('#key-new').dataset.origin}\nSLASH_LINKS_API_KEY=${key}`;
+      $('#key-ending').textContent = ending;
+      $('#key-created').textContent = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(created));
+      $('#key-access').textContent = access === 'admin' ? 'Links and settings' : 'Links';
+      $('#key-copy').textContent = 'Copy';
+      showKey('new');
+      $('#key-copy').focus();
+    } catch (error) { failKey(error); }
+  };
+  let confirmed;
+  const askKey = (title, text, run) => {
+    $('#key-confirm-title').textContent = `${title} the API key?`;
+    $('#key-confirm-text').textContent = text;
+    $('#key-confirm-yes').textContent = `${title} key`;
+    confirmed = run;
+    $('#key-confirm').showModal();
+  };
+  $('#key-confirm-yes')?.addEventListener('click', () => { $('#key-confirm').close(); confirmed(); });
+  $('#key-create')?.addEventListener('click', () => createKey(root.querySelector('[name=key-access]:checked').value));
+  $('#key-done')?.addEventListener('click', () => { $('#key-env').value = ''; showKey('saved'); });
+  $('#key-copy')?.addEventListener('click', async () => {
+    // Browsers only offer the clipboard on https pages, so select the text for the rest.
+    try { await navigator.clipboard.writeText($('#key-env').value); $('#key-copy').textContent = 'Copied'; }
+    catch { $('#key-env').select(); $('#key-copy').textContent = 'Selected. Copy it with your keyboard.'; }
+  });
+  $('#key-replace')?.addEventListener('click', () => askKey('Replace', 'The current key stops working right away. Programs that use it need the new one.',
+    () => createKey($('#key-access').textContent === 'Links' ? 'links' : 'admin')));
+  $('#key-remove')?.addEventListener('click', () => askKey('Remove', 'Programs that use it lose access right away. You can create a new key later.', async () => {
+    failKey();
+    try { await api('/api/key', { method: 'DELETE' }); if ($('#key-none')) showKey('none'); else location.reload(); } catch (error) { failKey(error); }
+  }));
   $('#account')?.addEventListener('submit', async event => {
     event.preventDefault();
     const fail = message => { $('#account-error').textContent = message; };
