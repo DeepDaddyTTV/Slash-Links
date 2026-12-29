@@ -113,6 +113,7 @@ dialog form,dialog[open]{display:flex;flex-direction:column;gap:20px}
 
 .menu-wrap{position:relative}
 .menu{position:absolute;right:0;top:calc(100% + 8px);z-index:1;width:min(320px,calc(100vw - 32px));padding:8px;border:1px solid var(--field-border);border-radius:var(--radius-panel);background:var(--panel);display:flex;flex-direction:column;gap:4px}
+.menu-start{right:auto;left:0}
 .menu button{min-height:44px;padding:10px 12px;border:0;border-radius:var(--radius);background:none;text-align:left}
 .menu button:hover{background:var(--tint)}
 .menu strong,.menu span{display:block}
@@ -193,7 +194,6 @@ label.found-pick{cursor:pointer}
   .settings-nav{flex:1 1 100%;flex-direction:row;flex-wrap:wrap}
   .card,.sign-form{padding:20px}
   input:not([type=checkbox],[type=radio],[type=color],[type=file]),select,textarea{font-size:16px}
-  .menu{right:auto;left:0}
   .found-app{padding:12px}
   .found-source{display:none}
   #finder-done .button{flex:1 1 120px}

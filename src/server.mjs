@@ -12,7 +12,7 @@ import { baseScheme, markSvg, palette, themeCss } from './theme.mjs';
 const { version: VERSION } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
-const ASSETS = new Map(['app.css', 'common.js', 'links.js', 'settings.js', 'sign.js', 'icon-192.png', 'icon-512.png',
+const ASSETS = new Map(['app.css', 'common.js', 'links.js', 'menu.js', 'settings.js', 'sign.js', 'icon-192.png', 'icon-512.png',
   'fonts/plex-sans-400.woff2', 'fonts/plex-sans-600.woff2', 'fonts/plex-sans-700.woff2', 'fonts/plex-mono-500.woff2']
   .map(name => [`/assets/${name}`, path.join(WEB, name)]));
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";

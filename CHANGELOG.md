@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Add link menu stays inside the window at every width. It could open past the right edge in narrow windows.
+
 ## 1.1.0
 
 - Find the apps on your server, or on another device on the same network, from the Add link menu. It can also read names from Traefik. It is off until you turn it on.

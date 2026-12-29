@@ -1,4 +1,5 @@
 import { $, api } from './common.js';
+import { opensToTheRight } from './menu.js';
 
 const app = $('#app');
 const short = app.dataset.short;
@@ -96,7 +97,11 @@ function setUpFinder() {
   let running = false;
   let added = 0;
 
-  const showMenu = open => { menu.hidden = !open; add.setAttribute('aria-expanded', open); };
+  const showMenu = open => {
+    menu.hidden = !open;
+    add.setAttribute('aria-expanded', open);
+    if (open) menu.classList.toggle('menu-start', opensToTheRight(add.getBoundingClientRect().right, menu.offsetWidth));
+  };
   add.addEventListener('click', () => { showMenu(menu.hidden); if (!menu.hidden) $('#add-typed').focus(); });
   document.addEventListener('click', event => { if (!event.target.closest('.menu-wrap')) showMenu(false); });
   $('.menu-wrap').addEventListener('focusout', event => { if (event.relatedTarget && !event.relatedTarget.closest('.menu-wrap')) showMenu(false); });
